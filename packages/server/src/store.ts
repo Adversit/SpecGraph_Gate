@@ -214,7 +214,7 @@ export class Store {
     const report = runAtomicNodeGate(node, evidence.map((e) => e.kind), { reportId: this.evId(), createdAt: this.now() })
     if (report.verdict !== 'pass') return { verified: false, report }
 
-    const experience = buildExperience(node, evidence, { summaryId: `exp-${this.eventSeq()}` })
+    const experience = buildExperience(node, { summaryId: `exp-${this.eventSeq()}` })
     this.db?.saveExperience(runId, experience)
     for (const p of rs.engine.verifyNode(nodeId, experience, this.evId())) this.broadcast(rs, p)
     rs.run.graphVersion = rs.engine.getSnapshot().graphVersion

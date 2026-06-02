@@ -12,10 +12,11 @@ export const getRuns = () => j<{ runs: Run[] }>(`/api/projects/${P}/runs`).then(
 export const getSnapshot = (runId: string) => j<GraphSnapshot>(`/api/projects/${P}/graph?runId=${encodeURIComponent(runId)}`)
 export interface Experience {
   summaryId: string
-  done: string
-  howImplemented: string
-  keyFiles: string[]
-  testEvidence?: string
+  principle: string
+  addedConstraints: string[]
+  problemSource: string
+  conclusion: string
+  reusableTo?: string
 }
 export const getNodeDetail = (runId: string, nodeId: string) =>
   j<{ node: SpecGraphNode; evidence: Array<{ evidenceId: string; kind: string; payload: string }>; experience?: Experience }>(

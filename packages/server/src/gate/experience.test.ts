@@ -14,21 +14,20 @@ function atomic(over: Partial<AtomicTaskNode> = {}): AtomicTaskNode {
   }
 }
 
-describe('buildExperience', () => {
-  it('从证据提取关键文件与测试证据', () => {
+describe('buildExperience（两段式方法论）', () => {
+  it('① 约束取自验收/范围；② problemSource=来源 prompt，conclusion=结果', () => {
     const exp = buildExperience(
-      atomic(),
-      [
-        { evidenceId: 'e1', nodeId: 't1', kind: 'diff', payload: 'add server.ts' },
-        { evidenceId: 'e2', nodeId: 't1', kind: 'diff', payload: 'modify store.ts' },
-        { evidenceId: 'e3', nodeId: 't1', kind: 'test_log', payload: 'vitest\nall pass' },
-      ],
+      atomic({
+        acceptance: [{ id: 'a1', text: '必须带鉴权', verifyBy: [] }],
+        scope: ['只改 server/'],
+      }),
       { summaryId: 'exp-1' },
     )
     expect(exp.nodeId).toBe('t1')
-    expect(exp.done).toBe('后端完成')
-    expect(exp.keyFiles).toEqual(['server.ts', 'store.ts'])
-    expect(exp.testEvidence).toContain('vitest')
+    expect(exp.addedConstraints).toEqual(['必须带鉴权', '只改 server/'])
+    expect(exp.problemSource).toBe('写后端')
+    expect(exp.conclusion).toBe('后端完成')
+    expect(exp.principle).toBeTruthy() // 占位待判官补全
   })
 })
 

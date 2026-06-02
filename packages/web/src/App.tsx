@@ -92,10 +92,14 @@ function NodeDetailPanel() {
       ))}
       {detail.experience && (
         <>
-          <h4>经验摘要</h4>
-          <Field k="完成内容" v={detail.experience.done} />
-          {detail.experience.keyFiles.length > 0 && <Field k="关键文件" v={detail.experience.keyFiles.join('\n')} />}
-          {detail.experience.testEvidence && <Field k="测试证据" v={detail.experience.testEvidence} />}
+          <h4>经验摘要（方法论）</h4>
+          <Field k="① 处理原则" v={detail.experience.principle} />
+          {detail.experience.addedConstraints.length > 0 && (
+            <Field k="加了哪些约束" v={detail.experience.addedConstraints.join('\n')} />
+          )}
+          <Field k="② 问题来源/表现" v={detail.experience.problemSource} />
+          <Field k="结论" v={detail.experience.conclusion} />
+          {detail.experience.reusableTo && <Field k="可复用到" v={detail.experience.reusableTo} />}
         </>
       )}
     </div>

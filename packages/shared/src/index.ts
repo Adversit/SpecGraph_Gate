@@ -245,18 +245,17 @@ export interface GateReport {
   createdAt: string
 }
 
+// 经验沉淀 = 给执行主智能体的方法论（两段式），不是代码细节。架构 §4.7、PRD §9.16。
 export interface ExperienceSummary {
   summaryId: string
   nodeId: string
-  done: string
-  howImplemented: string
-  externalInterface?: string
-  keyFiles: string[]
-  testEvidence?: string
-  knownRisks?: string
-  downstreamNotes?: string
-  reusable?: string
-  avoid?: string
+  // ① 处理原则与方法
+  principle: string // 处理这类问题应遵循的原则
+  addedConstraints: string[] // 具体加了哪些关键词 / 约束条件
+  // ② 原因分析
+  problemSource: string // 问题的来源与具体表现
+  conclusion: string // 分析后得出的结论
+  reusableTo?: string // 可复用到哪类后续任务
 }
 
 // ─────────────────────────────────────────────────────────────

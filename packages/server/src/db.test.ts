@@ -58,7 +58,7 @@ describe('SQLite 持久化 + 重放重建', () => {
     expect(t1.result).toBe('后端完成')
 
     const detail = s2.nodeDetail('r1', 't1')!
-    expect(detail.experience?.done).toBe('后端完成')
+    expect(detail.experience?.conclusion).toBe('后端完成')
 
     expect(s2.listRuns()[0]).toMatchObject({ runId: 'r1', source: 'generic' })
     db2.close()
