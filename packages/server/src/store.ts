@@ -273,6 +273,16 @@ export class Store {
     return [...this.runs.values()].map((rs) => rs.run)
   }
 
+  /** Run 概览（含节点/已验证计数）——给前端「历史 + 并行」侧栏做实时总览。 */
+  listRunSummaries(): Array<Run & { nodeCount: number; verifiedCount: number; reviewedCount: number }> {
+    return [...this.runs.values()].map((rs) => {
+      const nodes = rs.engine.getSnapshot().nodes.filter((n) => n.type === 'atomic_task' || n.type === 'phase')
+      const verifiedCount = nodes.filter((n) => n.status === 'verified').length
+      const reviewedCount = nodes.filter((n) => rs.engine.getGateReportsFor(n.id).length > 0).length
+      return { ...rs.run, nodeCount: nodes.length, verifiedCount, reviewedCount }
+    })
+  }
+
   patchesAfter(runId: string, afterVersion: number): GraphPatch[] {
     const rs = this.runs.get(runId)
     if (!rs) return []

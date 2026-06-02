@@ -40,8 +40,8 @@ export async function buildServer(store: Store): Promise<FastifyInstance> {
     },
   )
 
-  // Run 列表
-  app.get('/api/projects/:projectId/runs', async () => ({ runs: store.listRuns() }))
+  // Run 列表（含计数概览，供历史 + 并行侧栏）
+  app.get('/api/projects/:projectId/runs', async () => ({ runs: store.listRunSummaries() }))
 
   // 一致性报告
   app.get<{ Querystring: { runId: string } }>('/api/projects/:projectId/report', async (req, reply) => {

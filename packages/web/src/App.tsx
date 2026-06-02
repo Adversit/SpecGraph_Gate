@@ -1,51 +1,49 @@
 import { useEffect } from 'react'
 import { useStore } from './store'
 import { GraphView } from './GraphView'
+import type { RunSummary } from './api'
 
 export function App() {
-  const runs = useStore((s) => s.runs)
   const runId = useStore((s) => s.runId)
-  const loadRuns = useStore((s) => s.loadRuns)
-  const selectRun = useStore((s) => s.selectRun)
-
-  useEffect(() => {
-    void loadRuns()
-  }, [loadRuns])
-
+  const runs = useStore((s) => s.runs)
+  const startRunsPoll = useStore((s) => s.startRunsPoll)
   const current = runs.find((r) => r.runId === runId)
+
+  useEffect(() => startRunsPoll(), [startRunsPoll])
 
   return (
     <div className="app">
       <header className="topbar">
-        <strong>SpecGraph Gate</strong>
-        <select value={runId ?? ''} onChange={(e) => void selectRun(e.target.value)}>
-          <option value="" disabled>
-            选择一个 Run…
-          </option>
-          {runs.map((r) => (
-            <option key={r.runId} value={r.runId}>
-              {r.runId}（{r.source}）
-            </option>
-          ))}
-        </select>
+        <span className="brand">
+          SpecGraph <span className="dot">●</span> Gate
+        </span>
         {current && (
-          <span className={`badge ${current.runMode}`}>
-            {current.runMode === 'interruptible' ? '可中断' : '不可中断'} · {current.status}
+          <span className="runmeta">
+            <code>{current.runId}</code> · {current.source}
           </span>
         )}
-        <span style={{ flex: 1 }} />
-        <button onClick={() => void loadRuns()}>刷新 Run</button>
+        {current && (
+          <span className={`badge ${current.runMode}`}>
+            {current.runMode === 'interruptible' ? '可中断' : '不可中断'}
+          </span>
+        )}
+        <span className="spacer" />
         <ReviewButton />
         <InterruptButton />
       </header>
 
+      <aside className="side">
+        <RunList />
+        <CommandPanel />
+      </aside>
+
       <main className="canvas">
-        {runId ? <GraphView /> : <div className="empty">先选择一个 Run（先启动 server 并接入一次执行）</div>}
+        {runId ? <GraphView /> : <div className="empty">从左侧选择一个 Run，或点「注入演示 Run」立即查看效果。</div>}
       </main>
 
-      <aside className="detail">
+      <section className="detail">
         <NodeDetailPanel />
-      </aside>
+      </section>
 
       <footer className="log">
         <ControlLog />
@@ -54,13 +52,77 @@ export function App() {
   )
 }
 
+// ── 历史记录 + 并行总览 ──────────────────────────────────────
+function RunList() {
+  const runs = useStore((s) => s.runs)
+  const runId = useStore((s) => s.runId)
+  const selectRun = useStore((s) => s.selectRun)
+  return (
+    <div className="side-sec">
+      <div className="side-h">
+        <span>历史 · 并行 Run</span>
+        <span className="count">{runs.length}</span>
+      </div>
+      {runs.length === 0 && <div className="empty" style={{ padding: '4px 0' }}>暂无 Run</div>}
+      {runs.map((r) => (
+        <RunCard key={r.runId} run={r} active={r.runId === runId} onClick={() => void selectRun(r.runId)} />
+      ))}
+    </div>
+  )
+}
+
+function RunCard({ run, active, onClick }: { run: RunSummary; active: boolean; onClick: () => void }) {
+  return (
+    <button className={`runcard ${active ? 'active' : ''}`} onClick={onClick}>
+      <div className="rc-top">
+        <span className={`statusdot ${run.status}`} />
+        <span className="rc-id">{run.runId}</span>
+        <span className="rc-src">{run.source}</span>
+      </div>
+      <div className="rc-meta">
+        <span>
+          <b>{run.nodeCount}</b> 节点
+        </span>
+        <span>
+          <b>{run.verifiedCount}</b> 已验证
+        </span>
+        <span>
+          <b>{run.reviewedCount}</b> 已审查
+        </span>
+      </div>
+    </button>
+  )
+}
+
+// ── 命令管理 ────────────────────────────────────────────────
+function CommandPanel() {
+  const injectDemo = useStore((s) => s.injectDemo)
+  return (
+    <div className="side-sec">
+      <div className="side-h">
+        <span>命令管理</span>
+      </div>
+      <div className="cmd-row">
+        <button className="primary sm" onClick={() => void injectDemo()}>
+          注入演示 Run
+        </button>
+      </div>
+      <div className="cmd-hint">
+        接入真实命令：把 <code>bridge/settings-hooks.json</code> 合并进 <code>.claude/settings.json</code>，
+        重启会话后跑 <code>/goal</code>（可中断 · HITL）或 Workflow（只观察），执行轨迹会实时出现在左侧。
+      </div>
+    </div>
+  )
+}
+
+// ── 顶栏动作 ────────────────────────────────────────────────
 function ReviewButton() {
   const runId = useStore((s) => s.runId)
   const reviewing = useStore((s) => s.reviewing)
   const review = useStore((s) => s.review)
   if (!runId) return null
   return (
-    <button onClick={() => void review()} disabled={reviewing}>
+    <button className="primary" onClick={() => void review()} disabled={reviewing}>
       {reviewing ? '审查中…' : '运行一致性审查'}
     </button>
   )
@@ -79,6 +141,7 @@ function InterruptButton() {
   )
 }
 
+// ── 节点详情 ────────────────────────────────────────────────
 function NodeDetailPanel() {
   const detail = useStore((s) => s.detail)
   const selectedId = useStore((s) => s.selectedId)
@@ -92,13 +155,15 @@ function NodeDetailPanel() {
       <h3>{String(n.label ?? selectedId)}</h3>
       <Row k="类型" v={String(n.type)} />
       <Row k="状态" v={String(n.status)} />
+      <Row k="来源" v={String(n.provenance ?? '—')} />
       {typeof n.sourcePrompt === 'string' && <Field k="来源 Prompt" v={n.sourcePrompt} />}
       {typeof n.result === 'string' && <Field k="执行结果" v={n.result} />}
       {canVerify && (
-        <button onClick={() => void verifyNode(selectedId)} style={{ margin: '8px 0' }}>
+        <button onClick={() => void verifyNode(selectedId)} style={{ margin: '10px 0' }}>
           验证（写回经验）
         </button>
       )}
+
       {detail.gateReports.length > 0 && (
         <>
           <h4>审查结论（{detail.gateReports.length}）</h4>
@@ -108,16 +173,20 @@ function NodeDetailPanel() {
                 {r.kind} · {r.verdict}
               </div>
               {r.findings.length > 0 && (
-                <pre className="v">{r.findings.map((f) => `[${f.severity}] ${f.finding}${f.suggestion ? ` → ${f.suggestion}` : ''}`).join('\n')}</pre>
+                <pre className="v">
+                  {r.findings.map((f) => `[${f.severity}] ${f.finding}${f.suggestion ? ` → ${f.suggestion}` : ''}`).join('\n')}
+                </pre>
               )}
             </div>
           ))}
         </>
       )}
+
       <h4>证据（{detail.evidence.length}）</h4>
       {detail.evidence.map((e) => (
         <Field key={e.evidenceId} k={e.kind} v={e.payload} />
       ))}
+
       {detail.experience && (
         <>
           <h4>经验摘要（方法论）</h4>
@@ -151,15 +220,17 @@ function Field({ k, v }: { k: string; v: string }) {
   )
 }
 
+// ── HITL / 控制 / 审查事件流 ─────────────────────────────────
 function ControlLog() {
   const log = useStore((s) => s.controlLog)
-  if (log.length === 0) return <div className="empty">HITL / 控制事件流（打断 · 内联检测 · 反馈）</div>
+  if (log.length === 0) return <div className="empty">控制事件流（打断 · 内联检测 · 反馈 · 审查结论）</div>
   return (
     <div className="logitems">
       {log.map((p, i) => (
         <span key={i} className={`logitem ${p.type}`}>
           {p.type}
           {'consistent' in p ? `（${p.consistent ? '一致' : '发现差异'}）` : ''}
+          {'verdict' in p ? `（${p.verdict}）` : ''}
           {'reason' in p && p.reason ? `：${p.reason}` : ''}
           {'suggestion' in p && p.suggestion ? `：${p.suggestion}` : ''}
         </span>

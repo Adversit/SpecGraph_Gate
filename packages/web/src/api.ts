@@ -8,7 +8,16 @@ async function j<T>(url: string, init?: RequestInit): Promise<T> {
   return (await r.json()) as T
 }
 
-export const getRuns = () => j<{ runs: Run[] }>(`/api/projects/${P}/runs`).then((x) => x.runs)
+export type RunSummary = Run & { nodeCount: number; verifiedCount: number; reviewedCount: number }
+export const getRuns = () => j<{ runs: RunSummary[] }>(`/api/projects/${P}/runs`).then((x) => x.runs)
+
+/** 本地注入：把一段事件序列当作一次执行喂进 /ingest（演示 / 离线自测）。 */
+export const ingest = (runId: string, source: string, rootSummary: string, raw: unknown) =>
+  j<{ ok: boolean }>(`/ingest`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source, runId, rootSummary, raw }),
+  })
 export const getSnapshot = (runId: string) => j<GraphSnapshot>(`/api/projects/${P}/graph?runId=${encodeURIComponent(runId)}`)
 export interface Experience {
   summaryId: string

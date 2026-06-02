@@ -4,17 +4,17 @@ import type { NodeStatus, NodeType } from '@specgraph/shared'
 import { useStore } from './store'
 import { layout } from './layout'
 
-// 状态 → 配色（对应前端选型报告 §3.3 视觉规则）
+// 状态 → 配色（Linear 暗色系统：near-black 底 + 状态色边，前端报告 §3.3）
 const STATUS: Record<NodeStatus, { bg: string; border: string; opacity: number }> = {
-  pending: { bg: '#2a2a35', border: '#555', opacity: 0.5 },
-  running: { bg: '#1e3a5f', border: '#89b4fa', opacity: 1 },
-  completed: { bg: '#3d3a1e', border: '#f9e2af', opacity: 1 },
-  verified: { bg: '#1e3d28', border: '#a6e3a1', opacity: 1 },
-  needs_rework: { bg: '#4a1e26', border: '#f38ba8', opacity: 1 },
-  needs_recheck: { bg: '#3a2a4a', border: '#cba6f7', opacity: 1 },
-  blocked: { bg: '#5a1620', border: '#f38ba8', opacity: 1 },
-  skipped: { bg: '#26262e', border: '#555', opacity: 0.45 },
-  deprecated: { bg: '#1e1e24', border: '#444', opacity: 0.3 },
+  pending: { bg: '#191a1b', border: '#3e3e44', opacity: 0.6 },
+  running: { bg: '#13233a', border: '#58a6ff', opacity: 1 },
+  completed: { bg: '#2a2618', border: '#d29922', opacity: 1 },
+  verified: { bg: '#142a1b', border: '#3fb950', opacity: 1 },
+  needs_rework: { bg: '#34161c', border: '#f85149', opacity: 1 },
+  needs_recheck: { bg: '#241a34', border: '#bc8cff', opacity: 1 },
+  blocked: { bg: '#3a121a', border: '#f85149', opacity: 1 },
+  skipped: { bg: '#191a1b', border: '#3e3e44', opacity: 0.5 },
+  deprecated: { bg: '#0f1011', border: '#2a2a30', opacity: 0.3 },
 }
 
 const TYPE_LABEL: Record<NodeType, string> = {
@@ -45,13 +45,15 @@ export function GraphView() {
       data: { label },
       style: {
         background: c.bg,
-        color: '#e6e6e6',
-        border: `2px ${derived ? 'dashed' : 'solid'} ${flashed ? '#ffd866' : c.border}`,
+        color: '#f7f8f8',
+        border: `1.5px ${derived ? 'dashed' : 'solid'} ${flashed ? '#7170ff' : c.border}`,
         borderRadius: 8,
         fontSize: 12,
+        fontWeight: 510,
+        padding: '8px 10px',
         opacity: c.opacity,
-        width: 180,
-        boxShadow: flashed ? '0 0 0 3px rgba(255,216,102,0.4)' : 'none',
+        width: 184,
+        boxShadow: flashed ? '0 0 0 3px rgba(113,112,255,0.35)' : '0 1px 3px rgba(0,0,0,0.4)',
       },
     }
   })
@@ -62,7 +64,7 @@ export function GraphView() {
     target: e.target,
     label: e.type === 'belongs_to' ? undefined : e.type,
     animated: e.type === 'affects' || e.type === 'conflicts_with',
-    style: { stroke: e.type === 'conflicts_with' ? '#f38ba8' : '#666' },
+    style: { stroke: e.type === 'conflicts_with' ? '#f85149' : '#3e3e44' },
   }))
 
   return (
@@ -73,9 +75,9 @@ export function GraphView() {
       fitView
       proOptions={{ hideAttribution: true }}
     >
-      <Background color="#333" />
+      <Background color="#1a1b1d" gap={18} />
       <Controls />
-      <MiniMap pannable zoomable style={{ background: '#11151c' }} />
+      <MiniMap pannable zoomable style={{ background: '#0f1011' }} maskColor="rgba(8,9,10,0.7)" nodeColor="#28282c" />
     </ReactFlow>
   )
 }

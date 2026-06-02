@@ -1,11 +1,11 @@
 import { create } from 'zustand'
-import type { GraphSnapshot, GraphPatch, SpecGraphNode, SpecGraphEdge, Run } from '@specgraph/shared'
+import type { GraphSnapshot, GraphPatch, SpecGraphNode, SpecGraphEdge } from '@specgraph/shared'
 import * as api from './api'
 
 export type NodeDetail = api.NodeDetailDto
 
 interface State {
-  runs: Run[]
+  runs: api.RunSummary[]
   runId?: string
   nodes: SpecGraphNode[]
   edges: SpecGraphEdge[]
@@ -15,8 +15,10 @@ interface State {
   selectedId?: string
   detail?: NodeDetail
   close?: () => void
+  pollHandle?: ReturnType<typeof setInterval>
 
   loadRuns: () => Promise<void>
+  startRunsPoll: () => () => void
   selectRun: (runId: string) => Promise<void>
   applyPatch: (p: GraphPatch) => void
   setSnapshot: (s: GraphSnapshot | null) => void
@@ -25,6 +27,7 @@ interface State {
   verifyNode: (id: string) => Promise<void>
   review: () => Promise<void>
   reviewing: boolean
+  injectDemo: () => Promise<void>
 }
 
 export const useStore = create<State>((set, get) => ({
@@ -37,7 +40,24 @@ export const useStore = create<State>((set, get) => ({
   reviewing: false,
 
   async loadRuns() {
-    set({ runs: await api.getRuns() })
+    try {
+      set({ runs: await api.getRuns() })
+    } catch (e) {
+      console.error('加载 Run 列表失败', e)
+    }
+  },
+
+  /** 轮询 Run 列表 —— 让历史侧栏对「并行进行中的多个 Run」做实时总览。返回停止函数。 */
+  startRunsPoll() {
+    const existing = get().pollHandle
+    if (existing) clearInterval(existing)
+    void get().loadRuns()
+    const h = setInterval(() => void get().loadRuns(), 3000)
+    set({ pollHandle: h })
+    return () => {
+      clearInterval(h)
+      set({ pollHandle: undefined })
+    }
   },
 
   async selectRun(runId) {
@@ -134,6 +154,27 @@ export const useStore = create<State>((set, get) => ({
       console.error('运行审查失败', e)
     } finally {
       set({ reviewing: false })
+    }
+  },
+
+  /** 本地演示：注入一段 /goal 式多子任务执行，立刻能看到图（无需真实 hook）。 */
+  async injectDemo() {
+    const runId = `demo-${Date.now().toString(36)}`
+    try {
+      // 演示用 generic 来源：raw 直接是 EventCore[]（goal 来源走 hook 归一化，不收 EventCore）。
+      await api.ingest(runId, 'generic', '构建带鉴权的登录功能', [
+        { type: 'phase_started', phaseId: `${runId}-p1`, title: '开发实现' },
+        { type: 'subagent_started', taskId: `${runId}-t1`, phaseId: `${runId}-p1`, prompt: '实现登录后端 API（含 JWT 鉴权）', agentName: 'backend' },
+        { type: 'subagent_started', taskId: `${runId}-t2`, phaseId: `${runId}-p1`, prompt: '实现登录前端表单并对接接口', agentName: 'frontend' },
+        { type: 'file_changed', taskId: `${runId}-t1`, path: 'server/auth.ts', changeKind: 'add' },
+        { type: 'test_run', taskId: `${runId}-t1`, command: 'vitest auth', passed: true, log: 'auth.spec ✓ 4 passed' },
+        { type: 'subagent_finished', taskId: `${runId}-t1`, result: '登录 API 完成，返回 { token, user }', ok: true },
+        { type: 'subagent_finished', taskId: `${runId}-t2`, result: '登录表单完成，提交字段 { email, password }', ok: true },
+      ])
+      await get().loadRuns()
+      await get().selectRun(runId)
+    } catch (e) {
+      console.error('注入演示失败', e)
     }
   },
 }))
