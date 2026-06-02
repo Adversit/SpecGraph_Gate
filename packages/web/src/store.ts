@@ -2,11 +2,7 @@ import { create } from 'zustand'
 import type { GraphSnapshot, GraphPatch, SpecGraphNode, SpecGraphEdge, Run } from '@specgraph/shared'
 import * as api from './api'
 
-export interface NodeDetail {
-  node: SpecGraphNode
-  evidence: Array<{ evidenceId: string; kind: string; payload: string }>
-  experience?: api.Experience
-}
+export type NodeDetail = api.NodeDetailDto
 
 interface State {
   runs: Run[]
@@ -27,6 +23,8 @@ interface State {
   selectNode: (id: string) => Promise<void>
   interrupt: () => Promise<void>
   verifyNode: (id: string) => Promise<void>
+  review: () => Promise<void>
+  reviewing: boolean
 }
 
 export const useStore = create<State>((set, get) => ({
@@ -36,6 +34,7 @@ export const useStore = create<State>((set, get) => ({
   version: 0,
   controlLog: [],
   flashIds: new Set(),
+  reviewing: false,
 
   async loadRuns() {
     set({ runs: await api.getRuns() })
@@ -81,6 +80,7 @@ export const useStore = create<State>((set, get) => ({
       case 'inline_check_started':
       case 'inline_check_result':
       case 'feedback_sent':
+      case 'gate_completed':
         set({ controlLog: [...s.controlLog, p].slice(-50) })
         if ('nodeId' in p) flash.add(p.nodeId)
         break
@@ -117,5 +117,20 @@ export const useStore = create<State>((set, get) => ({
       /* ignore */
     }
     await get().selectNode(id) // 刷新详情（经验/状态）
+  },
+
+  async review() {
+    const runId = get().runId
+    if (!runId || get().reviewing) return
+    set({ reviewing: true })
+    try {
+      await api.reviewRun(runId) // 结论经 SSE（gate_completed）回流；详情面板取 gateReports
+      const sel = get().selectedId
+      if (sel) await get().selectNode(sel)
+    } catch {
+      /* ignore */
+    } finally {
+      set({ reviewing: false })
+    }
   },
 }))

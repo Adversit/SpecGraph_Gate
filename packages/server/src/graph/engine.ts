@@ -14,6 +14,7 @@ import {
   type NodeStatus,
   type NodeProvenance,
   type ExperienceSummary,
+  type GateReport,
   newGraphSnapshot,
 } from '@specgraph/shared'
 
@@ -46,6 +47,7 @@ export class GraphEngine {
   private evidence = new Map<string, StoredEvidence>()
   private evidenceCounter = 0
   private experiences = new Map<string, ExperienceSummary>()
+  private gateReports = new Map<string, GateReport>()
   /** 观察到的原始节点统一打这个来源标记。 */
   private readonly originProvenance: NodeProvenance
 
@@ -101,6 +103,19 @@ export class GraphEngine {
 
   getExperienceForNode(nodeId: string): ExperienceSummary | undefined {
     return [...this.experiences.values()].find((e) => e.nodeId === nodeId)
+  }
+
+  /** 记录一次 Gate/审查结论：存报告 + 发 gate_completed Patch（结论只标注节点，不改图结构）。 */
+  recordGate(report: GateReport, eventId: string): GraphPatch {
+    this.gateReports.set(report.reportId, report)
+    return this.commit(
+      { type: 'gate_completed', nodeId: report.targetNodeIds[0] ?? '', gateReportId: report.reportId, verdict: report.verdict },
+      eventId,
+    )
+  }
+
+  getGateReportsFor(nodeId: string): GateReport[] {
+    return [...this.gateReports.values()].filter((r) => r.targetNodeIds.includes(nodeId))
   }
 
   /** 提交一个 Patch：bump 版本 → 应用到快照 → 返回完整 Patch。 */

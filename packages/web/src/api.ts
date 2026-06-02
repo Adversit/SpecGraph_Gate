@@ -1,4 +1,4 @@
-import type { GraphSnapshot, GraphPatch, Run, SpecGraphNode } from '@specgraph/shared'
+import type { GraphSnapshot, GraphPatch, Run, SpecGraphNode, GateReport } from '@specgraph/shared'
 
 const P = 'local'
 
@@ -18,10 +18,16 @@ export interface Experience {
   conclusion: string
   reusableTo?: string
 }
+export interface NodeDetailDto {
+  node: SpecGraphNode
+  evidence: Array<{ evidenceId: string; kind: string; payload: string }>
+  gateReports: GateReport[]
+  experience?: Experience
+}
 export const getNodeDetail = (runId: string, nodeId: string) =>
-  j<{ node: SpecGraphNode; evidence: Array<{ evidenceId: string; kind: string; payload: string }>; experience?: Experience }>(
-    `/api/projects/${P}/nodes/${encodeURIComponent(nodeId)}?runId=${encodeURIComponent(runId)}`,
-  )
+  j<NodeDetailDto>(`/api/projects/${P}/nodes/${encodeURIComponent(nodeId)}?runId=${encodeURIComponent(runId)}`)
+export const reviewRun = (runId: string) =>
+  j<{ reports: GateReport[] }>(`/api/projects/${P}/review?runId=${encodeURIComponent(runId)}`, { method: 'POST' }).then((x) => x.reports)
 export const verifyNode = (runId: string, nodeId: string) =>
   j<{ verified: boolean; experience?: Experience }>(
     `/api/projects/${P}/nodes/${encodeURIComponent(nodeId)}/verify?runId=${encodeURIComponent(runId)}`,

@@ -141,8 +141,8 @@ SpecGraph_Gate_PRD/
 3. ✅ **三类 scoped 审查子智能体**：`assembleScope`/`renderPrompt` —— 单节点 / 关联（1 跳关系邻居）/ 父目标（父+直接子）。
 4. ✅ **经验沉淀 schema 改版**：两段式「处理原则与方法 + 原因分析」。
 5. ✅ **节点 `provenance` 字段** + 前端按来源着色。
-6. 🔄 **审查编排接线**：把 `runReview` 接进 store/HITL 通路（事后多范围审查 + 内联），结论标注节点、SSE 推前端、前端展示审查反馈。
+6. ✅ **审查编排接线**：`store.review(runId)` 跑 `runReview` → 结论存 engine、发 `gate_completed` Patch、SSE 推前端；`POST /api/projects/:p/review` 触发，节点详情带 `gateReports`；前端「运行一致性审查」按钮 + 审查结论展示。内联判官默认 **claude -p（订阅）**。
 7. ⏳ **M4 live 验证**（需你）：真实 `/goal` 跑通 hook + HITL；CLI/subagent provider 的真实 transport 验证。
-8. M3 视觉走查（前端按你意见后续慢慢加）。
+8. M3 视觉走查 + 前端重构（命令/历史/并行管理，参考 design-md）。
 
 > 已落地（86 单测）：数据契约 / 图引擎 / 适配器 / 确定性 Gate / 报告 / 持久化 / 前端骨架 + **核心一致性层（JudgeProvider / 审查编排 / scoped 审查子 / 经验两段式 / provenance）**。下一步重点是把审查编排**接进通路**并 live 验证。

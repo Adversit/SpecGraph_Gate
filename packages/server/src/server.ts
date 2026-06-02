@@ -50,6 +50,12 @@ export async function buildServer(store: Store): Promise<FastifyInstance> {
     return report
   })
 
+  // 事后多范围审查（atomic/related/parent，scoped 派发判官）：结论标注节点 + SSE 推回
+  app.post<{ Querystring: { runId: string } }>('/api/projects/:projectId/review', async (req, reply) => {
+    if (!store.snapshot(req.query.runId)) return reply.code(404).send({ error: 'run not found' })
+    return { reports: await store.review(req.query.runId) }
+  })
+
   // 保存节点布局
   app.patch<{ Body: { runId: string; positions: Record<string, { x: number; y: number }> } }>(
     '/api/projects/:projectId/graph-layout',

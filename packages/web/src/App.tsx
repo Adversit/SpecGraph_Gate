@@ -35,6 +35,7 @@ export function App() {
         )}
         <span style={{ flex: 1 }} />
         <button onClick={() => void loadRuns()}>刷新 Run</button>
+        <ReviewButton />
         <InterruptButton />
       </header>
 
@@ -50,6 +51,18 @@ export function App() {
         <ControlLog />
       </footer>
     </div>
+  )
+}
+
+function ReviewButton() {
+  const runId = useStore((s) => s.runId)
+  const reviewing = useStore((s) => s.reviewing)
+  const review = useStore((s) => s.review)
+  if (!runId) return null
+  return (
+    <button onClick={() => void review()} disabled={reviewing}>
+      {reviewing ? '审查中…' : '运行一致性审查'}
+    </button>
   )
 }
 
@@ -85,6 +98,21 @@ function NodeDetailPanel() {
         <button onClick={() => void verifyNode(selectedId)} style={{ margin: '8px 0' }}>
           验证（写回经验）
         </button>
+      )}
+      {detail.gateReports.length > 0 && (
+        <>
+          <h4>审查结论（{detail.gateReports.length}）</h4>
+          {detail.gateReports.map((r) => (
+            <div key={r.reportId} className={`field gate ${r.verdict}`}>
+              <div className="k">
+                {r.kind} · {r.verdict}
+              </div>
+              {r.findings.length > 0 && (
+                <pre className="v">{r.findings.map((f) => `[${f.severity}] ${f.finding}${f.suggestion ? ` → ${f.suggestion}` : ''}`).join('\n')}</pre>
+              )}
+            </div>
+          ))}
+        </>
       )}
       <h4>证据（{detail.evidence.length}）</h4>
       {detail.evidence.map((e) => (

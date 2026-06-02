@@ -18,6 +18,10 @@ import { getAdapter } from './adapters'
 import { buildConsistencyReport, type ConsistencyReport } from './gate/report'
 import { runAtomicNodeGate } from './gate/gates'
 import { buildExperience } from './gate/experience'
+import { type ProviderSet } from './gate/providers'
+import { runReview, planReview } from './review/orchestrator'
+import { assembleScope } from './review/scope'
+import { renderPrompt } from './review/render'
 import { allowAllChecker, type InlineChecker } from './checker'
 import type { Db } from './db'
 
@@ -37,6 +41,8 @@ interface RunState {
 export interface StoreOptions {
   now?: () => string
   checker?: InlineChecker
+  /** 事后多范围审查的判官集合（订阅优先）。不传则审查 fail-open 全放行（测试/离线安全）。 */
+  providers?: ProviderSet
   projectId?: string
   db?: Db
 }
@@ -46,12 +52,14 @@ export class Store {
   private eventSeq = createSeq(0)
   private now: () => string
   private checker: InlineChecker
+  private providers: ProviderSet
   private projectId: string
   private db?: Db
 
   constructor(opts: StoreOptions = {}) {
     this.now = opts.now ?? (() => new Date().toISOString())
     this.checker = opts.checker ?? allowAllChecker
+    this.providers = opts.providers ?? {}
     this.projectId = opts.projectId ?? 'local'
     this.db = opts.db
     if (this.db) this.restore(this.db)
@@ -199,12 +207,31 @@ export class Store {
   nodeDetail(
     runId: string,
     nodeId: string,
-  ): { node: unknown; evidence: StoredEvidence[]; experience?: ExperienceSummary } | undefined {
+  ): { node: unknown; evidence: StoredEvidence[]; experience?: ExperienceSummary; gateReports: GateReport[] } | undefined {
     const rs = this.runs.get(runId)
     const node = rs?.engine.getNode(nodeId)
     if (!rs || !node) return undefined
     const experience = rs.engine.getExperienceForNode(nodeId)
-    return { node, evidence: rs.engine.getEvidenceFor(nodeId), ...(experience ? { experience } : {}) }
+    return {
+      node,
+      evidence: rs.engine.getEvidenceFor(nodeId),
+      gateReports: rs.engine.getGateReportsFor(nodeId),
+      ...(experience ? { experience } : {}),
+    }
+  }
+
+  /** 事后多范围审查：读图 → planReview → runReview（scoped 派发判官）→ 结论标注节点 + SSE 广播。 */
+  async review(runId: string): Promise<GateReport[]> {
+    const rs = this.runs.get(runId)
+    if (!rs) return []
+    const snap = rs.engine.getSnapshot()
+    const reports = await runReview(snap, planReview(snap), this.providers, assembleScope, renderPrompt, () => ({
+      reportId: `gr-${this.eventSeq()}`,
+      createdAt: this.now(),
+    }))
+    for (const r of reports) this.broadcast(rs, rs.engine.recordGate(r, this.evId()))
+    rs.run.graphVersion = rs.engine.getSnapshot().graphVersion
+    return reports
   }
 
   /** 经验写回：跑 Atomic Gate，通过则置 verified 并生成经验摘要；否则返回不通过原因。 */
