@@ -446,12 +446,15 @@ POST /ingest                                  # Hook Bridge 上报原始事件
 POST /hitl/check                               # 内联一致性裁决（同步返回 HookDecision）
 GET  /api/projects/:projectId/runs             # Run 列表
 GET  /api/projects/:projectId/graph?runId=     # GraphSnapshot
-GET  /api/projects/:projectId/nodes/:nodeId    # 节点详情（Prompt/Result/Diff/Test/Gate/Experience）
+GET  /api/projects/:projectId/nodes/:nodeId    # 节点详情：{ node, evidence[], gateReports[], experience? }
 PATCH /api/projects/:projectId/graph-layout    # 保存节点位置
 POST /api/projects/:projectId/runs/:runId/interrupt   # 人工强制打断
 POST /api/projects/:projectId/nodes/:nodeId/verify?runId=  # 经验写回：Gate 通过则 verified + 生成经验摘要
+POST /api/projects/:projectId/review?runId=    # 事后多范围审查（atomic/related/parent，scoped 派发判官）→ { reports[] }，结论经 SSE 推回
 GET  /api/projects/:projectId/report?runId=    # Workflow Consistency Report
 ```
+
+> 节点详情 `gateReports` = 该节点被各 scope 审查/Gate 产出的 `GateReport[]`（含 verdict + findings + suggestion）；事后审查由 `POST …/review` 触发。
 
 ### 9.2 SSE
 
@@ -459,7 +462,7 @@ GET  /api/projects/:projectId/report?runId=    # Workflow Consistency Report
 GET /api/projects/:projectId/events/stream?runId=
 ```
 
-推送的 `data` 即 §4.6 的 `GraphPatch`（含 HITL 扩展事件：`run_interrupted` / `inline_check_started` / `inline_check_result` / `feedback_sent`）。降级回退为轮询 `GET …/events?after=eventId`（前端报告 §8.2）。
+推送的 `data` 即 §4.6 的 `GraphPatch`（含 HITL 扩展事件：`run_interrupted` / `inline_check_started` / `inline_check_result` / `feedback_sent`；以及审查/Gate 结论 `gate_completed`）。降级回退为轮询 `GET …/events?after=eventId`（前端报告 §8.2）。
 
 ---
 

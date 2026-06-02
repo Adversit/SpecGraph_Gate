@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildPrompt, toInlineVerdict, AnthropicJudge, type JudgeCall, type JudgeVerdict } from './judge'
+import { buildPrompt, toInlineVerdict, type JudgeVerdict } from './judge'
 import type { CheckContext } from '../checker'
 
 const ctx: CheckContext = {
@@ -39,28 +39,5 @@ describe('toInlineVerdict', () => {
   it('不一致 + risk → 非阻塞', () => {
     const v: JudgeVerdict = { consistent: false, severity: 'risk', finding: '可能偏离', suggestion: '' }
     expect(toInlineVerdict(v, 't2').findings[0]!.blocking).toBe(false)
-  })
-})
-
-describe('AnthropicJudge.check（注入桩，不打网络）', () => {
-  it('判官判一致 → InlineVerdict 一致', async () => {
-    const call: JudgeCall = async () => ({ consistent: true, severity: 'info', finding: '', suggestion: '' })
-    const v = await new AnthropicJudge(call).check(ctx)
-    expect(v.consistent).toBe(true)
-  })
-
-  it('判官判不一致 → 阻塞裁决，affectedNodeIds 含当前节点', async () => {
-    const call: JudgeCall = async () => ({ consistent: false, severity: 'critical_gap', finding: '越界重写登录', suggestion: '只做校验工具' })
-    const v = await new AnthropicJudge(call).check(ctx)
-    expect(v.consistent).toBe(false)
-    expect(v.findings[0]!.affectedNodeIds).toEqual(['t2'])
-  })
-
-  it('判官抛错 → fail-open 放行', async () => {
-    const call: JudgeCall = async () => {
-      throw new Error('api down')
-    }
-    const v = await new AnthropicJudge(call).check(ctx)
-    expect(v.consistent).toBe(true)
   })
 })

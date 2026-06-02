@@ -241,7 +241,12 @@ export class Store {
     if (!rs || !node || node.type !== 'atomic_task') return undefined
     const evidence = rs.engine.getEvidenceFor(nodeId)
     const report = runAtomicNodeGate(node, evidence.map((e) => e.kind), { reportId: this.evId(), createdAt: this.now() })
-    if (report.verdict !== 'pass') return { verified: false, report }
+    if (report.verdict !== 'pass') {
+      // 不通过也记录成节点标注（让详情面板/图能看到为什么没过）
+      this.broadcast(rs, rs.engine.recordGate(report, this.evId()))
+      rs.run.graphVersion = rs.engine.getSnapshot().graphVersion
+      return { verified: false, report }
+    }
 
     const experience = buildExperience(node, { summaryId: `exp-${this.eventSeq()}` })
     this.db?.saveExperience(runId, experience)

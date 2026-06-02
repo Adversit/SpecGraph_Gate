@@ -87,7 +87,9 @@ export const useStore = create<State>((set, get) => ({
       default:
         break
     }
-    set({ nodes, edges, version: p.graphVersion, flashIds: flash })
+    // 只在本 Patch 真的高亮了节点时更新 flashIds —— 否则同一 SSE 突发里的
+    // edge_added 等会把前一个节点的高亮清掉（闪烁/丢高亮）。
+    set(flash.size ? { nodes, edges, version: p.graphVersion, flashIds: flash } : { nodes, edges, version: p.graphVersion })
     // 若详情面板正看着被更新的节点，刷新
     if (s.selectedId && 'nodeId' in p && p.nodeId === s.selectedId) void get().selectNode(s.selectedId)
   },
@@ -98,7 +100,8 @@ export const useStore = create<State>((set, get) => ({
     set({ selectedId: id })
     try {
       set({ detail: await api.getNodeDetail(runId, id) })
-    } catch {
+    } catch (e) {
+      console.error('加载节点详情失败', e)
       set({ detail: undefined })
     }
   },
@@ -113,8 +116,8 @@ export const useStore = create<State>((set, get) => ({
     if (!runId) return
     try {
       await api.verifyNode(runId, id) // 状态变更经 SSE 自动回流到图
-    } catch {
-      /* ignore */
+    } catch (e) {
+      console.error('验证节点失败', e)
     }
     await get().selectNode(id) // 刷新详情（经验/状态）
   },
@@ -127,8 +130,8 @@ export const useStore = create<State>((set, get) => ({
       await api.reviewRun(runId) // 结论经 SSE（gate_completed）回流；详情面板取 gateReports
       const sel = get().selectedId
       if (sel) await get().selectNode(sel)
-    } catch {
-      /* ignore */
+    } catch (e) {
+      console.error('运行审查失败', e)
     } finally {
       set({ reviewing: false })
     }

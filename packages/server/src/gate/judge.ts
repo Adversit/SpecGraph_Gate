@@ -1,20 +1,11 @@
-// AnthropicJudge —— 内联一致性检测的 LLM 实现（L2 语义判官，对应架构 §7、PRD §9.20）。
-// 设计：prompt 构造与裁决映射是纯函数（可单测）；真实 Anthropic 调用经接口注入（测试用桩）。
-// 失败一律 fail-open（放行），绝不因判官抖动阻塞用户工作流。
-import Anthropic from '@anthropic-ai/sdk'
+// 判官的纯函数核心：prompt 构造（buildPrompt）+ 裁决解析/映射（VerdictSchema/extractJson/toInlineVerdict）。
+// 真实模型调用在 ./providers.ts（JudgeProvider 各实现）。失败一律 fail-open（放行），绝不阻塞用户工作流。
 import { z } from 'zod'
-import type { InlineVerdict, Severity } from '@specgraph/shared'
-import type { CheckContext, InlineChecker } from '../checker'
+import type { InlineVerdict } from '@specgraph/shared'
+import type { CheckContext } from '../checker'
 
-export interface JudgeVerdict {
-  consistent: boolean
-  severity: Severity
-  finding: string
-  suggestion: string
-}
-
-/** 注入点：给定 system / user，返回结构化裁决；失败返回 null。 */
-export type JudgeCall = (system: string, user: string) => Promise<JudgeVerdict | null>
+/** 判官的结构化裁决（即 VerdictSchema 推断出的形状）。 */
+export type JudgeVerdict = z.infer<typeof VerdictSchema>
 
 const SYSTEM_PROMPT = [
   '你是一个 AI 编程工作流的「一致性审查员」。一个主智能体正在把复杂任务拆给多个子智能体执行。',
@@ -61,21 +52,6 @@ export function toInlineVerdict(v: JudgeVerdict | null, nodeId?: string): Inline
   }
 }
 
-export class AnthropicJudge implements InlineChecker {
-  constructor(private readonly call: JudgeCall) {}
-
-  async check(ctx: CheckContext): Promise<InlineVerdict> {
-    const { system, user } = buildPrompt(ctx)
-    let verdict: JudgeVerdict | null = null
-    try {
-      verdict = await this.call(system, user)
-    } catch {
-      verdict = null // fail-open
-    }
-    return toInlineVerdict(verdict, ctx.nodeId)
-  }
-}
-
 export const VerdictSchema = z.object({
   consistent: z.boolean(),
   severity: z.enum(['info', 'risk', 'critical_gap', 'blocker']),
@@ -92,23 +68,5 @@ export function extractJson(text: string): unknown {
     return JSON.parse(text.slice(start, end + 1))
   } catch {
     return null
-  }
-}
-
-/** 真实 Anthropic 调用。默认模型 claude-opus-4-8，可用 SPECGRAPH_JUDGE_MODEL 覆盖。 */
-export function anthropicJudgeCall(opts: { model?: string; apiKey?: string } = {}): JudgeCall {
-  const client = opts.apiKey ? new Anthropic({ apiKey: opts.apiKey }) : new Anthropic()
-  const model = opts.model ?? process.env.SPECGRAPH_JUDGE_MODEL ?? 'claude-opus-4-8'
-  return async (system, user) => {
-    const res = await client.messages.create({
-      model,
-      max_tokens: 1024,
-      // system 走 prompt 缓存（稳定前缀）
-      system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-      messages: [{ role: 'user', content: user }],
-    })
-    const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('')
-    const parsed = VerdictSchema.safeParse(extractJson(text))
-    return parsed.success ? parsed.data : null
   }
 }
