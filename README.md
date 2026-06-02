@@ -22,7 +22,7 @@ packages/
 
 ```bash
 npm install            # 安装 workspace 依赖
-npm test               # 跑全部单测（Vitest，当前 40 个）
+npm test               # 跑全部单测（Vitest，当前 86 个）
 npm run build          # 构建 shared 类型
 ```
 
@@ -44,7 +44,8 @@ npm run dev -w @specgraph/web
 
 ## 现状（MVP）
 
-- ✅ 数据契约、后端（图引擎 / 适配器 / 三类 Gate / 经验写回 / REST+SSE）、内联 LLM 判官、SQLite 持久化、前端骨架；端到端冒烟通过，**56 单测绿**。
+- ✅ 数据契约、后端（图引擎 / 适配器 / 三类 Gate / 经验写回 / REST+SSE）、内联 LLM 判官、SQLite 持久化、前端骨架；端到端冒烟通过，**86 单测绿**。
+- ✅ 核心一致性层：`JudgeProvider` 抽象（订阅优先）+ 确定性审查编排（无持全图 LLM 主）+ 三类 scoped 审查子（单节点/关联/父目标）+ 经验两段式 + 节点 `provenance`（前端按来源着色）。审查编排接入 store/HITL 通路 + CLI/subagent provider live 验证为后续项。
 - ✅ 内联一致性判官 `AnthropicJudge`（默认 `claude-opus-4-8`，结构化 JSON + fail-open）。设 `ANTHROPIC_API_KEY` 启用，否则放行桩。可用 `SPECGRAPH_JUDGE_MODEL` 换模型。
 - ✅ 持久化 `node:sqlite`（零依赖）：事件为事实源，重启重放重建图。`SPECGRAPH_DB` 指定库文件（默认 `specgraph.db`）。
 - ⏳ Hook Bridge + `/goal` 适配器已写，**需在真实 Claude Code 环境 live 验证**（见 `spike/README.md`、架构文档 §11）。

@@ -422,7 +422,7 @@ interface JudgeProvider {
 | `ClaudeCliProvider` | `claude -p`（订阅，可 `--model` 指弱模型） | 关联 / 父目标审查 |
 | `AnthropicProvider` | `@anthropic-ai/sdk`（API） | 已接，备选 / 可换别家 |
 
-> 实现现状：L0/L1（确定性）+ 事后 Atomic/Parent Gate + 报告已落地。**① `JudgeProvider` 抽象已落地**（`makeJudgeProvider` 统一 transport→解析→fail-open；`anthropicProvider`/`claudeCliProvider`/`subagentProvider` 三实现 + `pickProvider` 订阅优先选择；12 单测）。CLI/subagent 两项的真实 transport 需在真实 Claude Code 环境 live 验证（M4）。**下一步**：② 审查编排切 scoped 上下文派发给 provider；③ 三类 scoped 审查子。
+> 实现现状：L0/L1（确定性）+ 事后 Atomic/Parent Gate + 报告已落地。**①②③ 核心一致性层已落地**（28 单测）：① `JudgeProvider` 抽象（`makeJudgeProvider` 统一 transport→解析→fail-open；`anthropicProvider`/`claudeCliProvider`/`subagentProvider` + `pickProvider` 订阅优先）；② 审查编排（`reviewNode`/`runReview`/`planReview`，只标注不改图，无持全图主）；③ 三类 scoped 装配 + 渲染（`assembleScope`/`renderPrompt`：单节点 / 关联 1 跳 / 父目标父+直接子）。**剩**：把 `runReview` 接进 store/HITL 通路并 SSE 推前端；CLI/subagent 真实 transport live 验证（M4）。
 
 ---
 

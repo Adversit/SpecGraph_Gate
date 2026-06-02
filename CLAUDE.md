@@ -57,6 +57,6 @@ npm run dev -w @specgraph/web             # 前端 :5173（已代理 /api 到后
 
 ## 当前进度 / 下一步
 
-已落地（56 单测）：数据契约 / 图引擎 / 适配器 / 确定性 Gate / 报告 / 经验写回 / 持久化 / 前端骨架。
-**下一步（核心一致性层重构）**：JudgeProvider 抽象 → 确定性审查编排 → 三类 scoped 审查子 → 经验 schema 改两段式 → provenance。详见 `docs/SpecGraph_Gate_MVP_Execution_Plan_v0.1.md` §9。
-唯一需真实环境的硬项：M4 live（真实 `/goal` 验证 hook + HITL）。
+已落地（86 单测）：数据契约 / 图引擎 / 适配器 / 确定性 Gate / 报告 / 持久化 / 前端骨架。
+**核心一致性层重构已完成**：① JudgeProvider 抽象（订阅优先）② 确定性审查编排（无持全图主）③ 三类 scoped 审查子（单节点/关联/父目标，护城河）④ 经验两段式 ⑤ 节点 provenance + 前端着色。
+**下一步**：M4 live（真实 `/goal` 验证 hook + HITL，唯一需真实环境的硬项）；把审查编排接进 store/HITL 通路 + 前端展示审查反馈；CLI/subagent provider 的真实 transport live 验证。

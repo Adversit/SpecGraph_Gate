@@ -121,12 +121,12 @@ SpecGraph_Gate_PRD/
 | M2 | ✅ 完成 | GraphEngine + 3 个 Adapter + Store + Fastify(ingest/SSE/REST/hitl)；端到端冒烟通过 |
 | M3 | ✅ 骨架完成 | `@specgraph/web`：Vite+React+React Flow，SSE 实时图 + 状态着色 + 详情 + HITL 控件；`vite build` 通过。**视觉效果需人工跑 dev 查看** |
 | M4 | ⏳ 写完待 live 验证 | `bridge/hook.mjs` + settings 片段；需你在真实 `/goal` 会话验证（架构 §11） |
-| M5 | ✅ 初版 · 🔄 待按新架构重构 | 内联 HITL 通路 + `AnthropicJudge`（API 单判官）已跑通（8 单测绿）。**但需求评审后架构已变**：判官改成 **JudgeProvider 抽象**（订阅优先）+ **确定性编排 + 三类 scoped 审查子智能体**（单节点/关联/父目标，无持全图主）。详见架构 §7.1/7.2、PRD §9.17(15–18)、系统图解「智能体结构」。待重构 |
+| M5 | ✅ 重构完成（待接线 + live） | 核心一致性层已落地：**JudgeProvider 抽象**（`makeJudgeProvider` + anthropic/claude-cli/subagent + `pickProvider` 订阅优先）+ **确定性审查编排**（`reviewNode`/`runReview`/`planReview`，无持全图主）+ **三类 scoped 审查子**（`assembleScope`/`renderPrompt`：单节点/关联(1 跳)/父目标(父+直接子)）。28 单测。**剩**：接进 store/HITL 通路 + 前端展示审查反馈；CLI/subagent transport live 验证。详见架构 §7.1/7.2 |
 | M6 | ✅ 完成 | 确定性 Atomic/Parent Gate + 一致性报告；11 单测绿。L3 对抗式复核待接 |
 | M7 | ✅ 完成 | verify 动作：Gate 通过→节点 verified + 生成经验摘要回写绑定；`POST …/nodes/:id/verify` + 前端"验证(写回经验)"按钮；5 单测绿 |
 | 持久化 | ✅ 完成 | `node:sqlite`（零依赖）：runs/events/experiences/layout；事件为事实源，重启**重放重建**图 + 经验 + 布局；可注入（不传 db 则纯内存）；3 单测绿 |
 
-合计 **56 个单测全绿**，三个包类型检查干净，server 端到端冒烟通过、SQLite 启动落盘正常。剩 M4 live 验证（需真实 Claude Code 环境）。
+合计 **86 个单测全绿**，三个包类型检查干净，server 端到端冒烟通过、SQLite 启动落盘正常。核心一致性层（JudgeProvider / 审查编排 / scoped 审查子 / 经验两段式 / provenance）已落地。剩：审查编排接线进通路 + M4 live 验证（需真实 Claude Code 环境）。
 
 > 本表随开发推进更新；这是「实现进度」的事实源。
 
@@ -136,12 +136,13 @@ SpecGraph_Gate_PRD/
 
 > 终极目标 = **图层一致性（Related/Parent）**；图形化人审为第二亮点。以下是把这个核心落地的顺序。
 
-1. **判官重构成 `JudgeProvider` 抽象**（订阅优先）：`SubagentProvider`(.claude/agents) / `ClaudeCliProvider`(claude -p) / `AnthropicProvider`(API)。
-2. **审查编排（确定性）**：读图、切 **scoped 上下文**、派发、聚合；**不设持全图的 LLM 主**。
-3. **三类 scoped 审查子智能体**：单节点（→subagent）、关联（节点+邻居）、父目标（父+子摘要）。
-4. **经验沉淀 schema 改版**：`ExperienceSummary` → 两段式「处理原则与方法 + 原因分析」（架构 §4.7、PRD §9.16）。
-5. **节点 `provenance` 字段** + 前端按来源着色（架构 §4.4、PRD §10.2）。
-6. **M4 live 验证**（需你）：真实 `/goal` 跑通 hook + HITL。
-7. M3 视觉走查（前端按你意见后续慢慢加）。
+1. ✅ **判官重构成 `JudgeProvider` 抽象**（订阅优先）：`makeJudgeProvider` + `subagentProvider`/`claudeCliProvider`/`anthropicProvider` + `pickProvider`。
+2. ✅ **审查编排（确定性）**：`reviewNode`/`runReview`/`planReview` —— 读图、切 scoped、派发、聚合成 GateReport（只标注不改图）；无持全图主。
+3. ✅ **三类 scoped 审查子智能体**：`assembleScope`/`renderPrompt` —— 单节点 / 关联（1 跳关系邻居）/ 父目标（父+直接子）。
+4. ✅ **经验沉淀 schema 改版**：两段式「处理原则与方法 + 原因分析」。
+5. ✅ **节点 `provenance` 字段** + 前端按来源着色。
+6. 🔄 **审查编排接线**：把 `runReview` 接进 store/HITL 通路（事后多范围审查 + 内联），结论标注节点、SSE 推前端、前端展示审查反馈。
+7. ⏳ **M4 live 验证**（需你）：真实 `/goal` 跑通 hook + HITL；CLI/subagent provider 的真实 transport 验证。
+8. M3 视觉走查（前端按你意见后续慢慢加）。
 
-> 已落地：数据契约 / 图引擎 / 适配器 / 确定性 Gate / 报告 / 持久化 / 前端骨架（56 单测）。**核心一致性的语义层（Related/Parent + provider）是本轮重构重点。**
+> 已落地（86 单测）：数据契约 / 图引擎 / 适配器 / 确定性 Gate / 报告 / 持久化 / 前端骨架 + **核心一致性层（JudgeProvider / 审查编排 / scoped 审查子 / 经验两段式 / provenance）**。下一步重点是把审查编排**接进通路**并 live 验证。
