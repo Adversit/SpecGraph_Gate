@@ -57,6 +57,9 @@ npm run dev -w @specgraph/web             # 前端 :5173（已代理 /api 到后
 
 ## 当前进度 / 下一步
 
-已落地（86 单测）：数据契约 / 图引擎 / 适配器 / 确定性 Gate / 报告 / 持久化 / 前端骨架。
-**核心一致性层重构已完成**：① JudgeProvider 抽象（订阅优先）② 确定性审查编排（无持全图主）③ 三类 scoped 审查子（单节点/关联/父目标，护城河）④ 经验两段式 ⑤ 节点 provenance + 前端着色。
-**下一步**：M4 live（真实 `/goal` 验证 hook + HITL，唯一需真实环境的硬项）；把审查编排接进 store/HITL 通路 + 前端展示审查反馈；CLI/subagent provider 的真实 transport live 验证。
+已落地（91 单测）：数据契约 / 图引擎 / 适配器 / 确定性 Gate / 报告 / 持久化。
+**核心一致性层已完成并接线**：① JudgeProvider（**默认 claude -p 订阅**，可切 anthropic/none）② 审查编排（无持全图主）③ 三类 scoped 审查子（护城河）④ 经验两段式 ⑤ 节点 provenance。
+**接线**：`store.review` + `POST /review` + `gate_completed` SSE + `providerChecker` 内联适配；前端「运行一致性审查」+ 节点审查结论展示。
+**前端**：Linear 风格三栏（历史·并行 Run 总览轮询 + 命令管理 + 审查/经验详情）。
+**已 runtime 验证**：真实 Claude `Agent` hook payload 驱动 `hook.mjs` → 建图（goal 适配器/provenance 正确）；ingest→review→verify smoke 通过。
+**唯一剩项**：M4 交互式 `/goal` live（需真实会话，子智能体无法触发 slash 命令）+ HITL deny 在真实 claude -p 判官下端到端。

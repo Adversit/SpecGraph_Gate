@@ -119,14 +119,14 @@ SpecGraph_Gate_PRD/
 | M0 | ✅ 完成 | workspace + tsconfig + Vitest；`npm test` / `npm run build` 跑通 |
 | M1 | ✅ 完成 | `@specgraph/shared`：架构 §4 全部类型 + 守卫 + 工具；9 单测绿 |
 | M2 | ✅ 完成 | GraphEngine + 3 个 Adapter + Store + Fastify(ingest/SSE/REST/hitl)；端到端冒烟通过 |
-| M3 | ✅ 骨架完成 | `@specgraph/web`：Vite+React+React Flow，SSE 实时图 + 状态着色 + 详情 + HITL 控件；`vite build` 通过。**视觉效果需人工跑 dev 查看** |
-| M4 | ⏳ 写完待 live 验证 | `bridge/hook.mjs` + settings 片段；需你在真实 `/goal` 会话验证（架构 §11） |
-| M5 | ✅ 重构完成（待接线 + live） | 核心一致性层已落地：**JudgeProvider 抽象**（`makeJudgeProvider` + anthropic/claude-cli/subagent + `pickProvider` 订阅优先）+ **确定性审查编排**（`reviewNode`/`runReview`/`planReview`，无持全图主）+ **三类 scoped 审查子**（`assembleScope`/`renderPrompt`：单节点/关联(1 跳)/父目标(父+直接子)）。28 单测。**剩**：接进 store/HITL 通路 + 前端展示审查反馈；CLI/subagent transport live 验证。详见架构 §7.1/7.2 |
+| M3 | ✅ 完成（Linear 风格重构） | `@specgraph/web`：三栏布局 + 历史·并行 Run 总览（轮询）+ 命令管理（演示注入 + hook 接入提示）+ SSE 实时图 + 状态/来源着色 + 审查结论展示 + HITL 控件；`vite build` 通过 |
+| M4 | 🔶 半验证（hook 路径已通；交互式 /goal 待你） | `bridge/hook.mjs` + settings 片段。**已 runtime 验证**：用真实 Claude `Agent` hook payload 形状驱动 `hook.mjs` → `/hitl/check`（PreToolUse）建节点 + `/ingest`（PostToolUse）回写结果，goal 适配器/provenance 正确。**剩需你**：真实交互式 `/goal` 会话（子智能体无法触发 slash 命令）+ HITL deny 在真实 `claude -p` 判官下的端到端（架构 §11） |
+| M5 | ✅ 完成（已接线 + 默认 claude -p） | 核心一致性层 + 接线：**JudgeProvider**（`makeJudgeProvider` + claude-cli/subagent/anthropic + `pickProvider`，**默认 claude -p 订阅**）+ **审查编排**（`reviewNode`/`runReview`/`planReview`）+ **三类 scoped 审查子** + **接线**（`store.review` + `POST /review` + `gate_completed` SSE + 前端展示）+ `providerChecker` 内联适配。详见架构 §7.1/7.2 |
 | M6 | ✅ 完成 | 确定性 Atomic/Parent Gate + 一致性报告；11 单测绿。L3 对抗式复核待接 |
 | M7 | ✅ 完成 | verify 动作：Gate 通过→节点 verified + 生成经验摘要回写绑定；`POST …/nodes/:id/verify` + 前端"验证(写回经验)"按钮；5 单测绿 |
 | 持久化 | ✅ 完成 | `node:sqlite`（零依赖）：runs/events/experiences/layout；事件为事实源，重启**重放重建**图 + 经验 + 布局；可注入（不传 db 则纯内存）；3 单测绿 |
 
-合计 **86 个单测全绿**，三个包类型检查干净，server 端到端冒烟通过、SQLite 启动落盘正常。核心一致性层（JudgeProvider / 审查编排 / scoped 审查子 / 经验两段式 / provenance）已落地。剩：审查编排接线进通路 + M4 live 验证（需真实 Claude Code 环境）。
+合计 **91 个单测全绿**，三个包类型检查干净，server 端到端 smoke 通过（ingest→runs→review→verify + 真实 hook payload 驱动 `hook.mjs` 建图）、SQLite 启动落盘正常。核心一致性层（JudgeProvider 默认 claude -p / 审查编排 / scoped 审查子 / 经验两段式 / provenance）已落地**并接线**。剩唯一硬项：**M4 交互式 `/goal` live**（需真实 Claude Code 会话，子智能体无法触发 slash 命令）。
 
 > 本表随开发推进更新；这是「实现进度」的事实源。
 
