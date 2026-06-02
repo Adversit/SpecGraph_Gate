@@ -268,6 +268,18 @@ export interface InlineVerdict {
   suggestion?: string
 }
 
+// 判官抽象（架构 §7.2）：把「具体怎么调模型」从 Gate 解耦。
+// 编排把 scoped 上下文渲染成 JudgePrompt，provider 随便换；失败返回 null → fail-open。
+export interface JudgePrompt {
+  system: string
+  user: string
+}
+
+export interface JudgeProvider {
+  name: string
+  judge(prompt: JudgePrompt): Promise<InlineVerdict | null>
+}
+
 export type HookDecision = { action: 'allow' } | { action: 'block'; reason: string }
 
 export interface SourceAdapter {

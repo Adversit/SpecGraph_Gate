@@ -76,7 +76,7 @@ export class AnthropicJudge implements InlineChecker {
   }
 }
 
-const VerdictSchema = z.object({
+export const VerdictSchema = z.object({
   consistent: z.boolean(),
   severity: z.enum(['info', 'risk', 'critical_gap', 'blocker']),
   finding: z.string(),
@@ -84,7 +84,7 @@ const VerdictSchema = z.object({
 })
 
 /** 从模型文本里抠出第一个 JSON 对象（容忍前后多余文字 / 代码块围栏）。 */
-function extractJson(text: string): unknown {
+export function extractJson(text: string): unknown {
   const start = text.indexOf('{')
   const end = text.lastIndexOf('}')
   if (start < 0 || end < start) return null
