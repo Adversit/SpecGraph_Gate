@@ -1,0 +1,23 @@
+{
+  "_comment": "把 hooks 段合并进 .claude/settings.json（项目级）或 ~/.claude/settings.json（用户级）。Windows 下 ${CLAUDE_PROJECT_DIR} 由 Claude Code 展开为项目根目录；若不生效，改成 hook.mjs 的绝对路径，如 node \"G:/AI_projects/SpecGraph_Gate_PRD/spike/hook.mjs\"。",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/spike/hook.mjs\"", "timeout": 10 } ] }
+    ],
+    "PreToolUse": [
+      { "matcher": "*", "hooks": [ { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/spike/hook.mjs\"", "timeout": 40 } ] }
+    ],
+    "PostToolUse": [
+      { "matcher": "*", "hooks": [ { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/spike/hook.mjs\"", "timeout": 10 } ] }
+    ],
+    "SubagentStart": [
+      { "hooks": [ { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/spike/hook.mjs\"", "timeout": 10 } ] }
+    ],
+    "SubagentStop": [
+      { "hooks": [ { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/spike/hook.mjs\"", "timeout": 10 } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/spike/hook.mjs\"", "timeout": 10 } ] }
+    ]
+  }
+}

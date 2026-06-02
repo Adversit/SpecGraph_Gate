@@ -1,0 +1,121 @@
+import { create } from 'zustand'
+import type { GraphSnapshot, GraphPatch, SpecGraphNode, SpecGraphEdge, Run } from '@specgraph/shared'
+import * as api from './api'
+
+export interface NodeDetail {
+  node: SpecGraphNode
+  evidence: Array<{ evidenceId: string; kind: string; payload: string }>
+  experience?: api.Experience
+}
+
+interface State {
+  runs: Run[]
+  runId?: string
+  nodes: SpecGraphNode[]
+  edges: SpecGraphEdge[]
+  version: number
+  controlLog: GraphPatch[]
+  flashIds: Set<string> // 刚变更的节点，用于高亮
+  selectedId?: string
+  detail?: NodeDetail
+  close?: () => void
+
+  loadRuns: () => Promise<void>
+  selectRun: (runId: string) => Promise<void>
+  applyPatch: (p: GraphPatch) => void
+  setSnapshot: (s: GraphSnapshot | null) => void
+  selectNode: (id: string) => Promise<void>
+  interrupt: () => Promise<void>
+  verifyNode: (id: string) => Promise<void>
+}
+
+export const useStore = create<State>((set, get) => ({
+  runs: [],
+  nodes: [],
+  edges: [],
+  version: 0,
+  controlLog: [],
+  flashIds: new Set(),
+
+  async loadRuns() {
+    set({ runs: await api.getRuns() })
+  },
+
+  async selectRun(runId) {
+    get().close?.()
+    set({ runId, nodes: [], edges: [], version: 0, controlLog: [], selectedId: undefined, detail: undefined })
+    const close = api.openStream(runId, (s) => get().setSnapshot(s), (p) => get().applyPatch(p))
+    set({ close })
+  },
+
+  setSnapshot(s) {
+    if (!s) return
+    set({ nodes: s.nodes, edges: s.edges, version: s.graphVersion })
+  },
+
+  applyPatch(p) {
+    const s = get()
+    let nodes = s.nodes
+    let edges = s.edges
+    const flash = new Set<string>()
+    switch (p.type) {
+      case 'node_added':
+        nodes = [...nodes, p.node]
+        flash.add(p.node.id)
+        break
+      case 'node_updated':
+        nodes = nodes.map((n) => (n.id === p.nodeId ? ({ ...n, ...p.changes } as SpecGraphNode) : n))
+        flash.add(p.nodeId)
+        break
+      case 'node_deprecated':
+        nodes = nodes.map((n) => (n.id === p.nodeId ? ({ ...n, status: 'deprecated' } as SpecGraphNode) : n))
+        flash.add(p.nodeId)
+        break
+      case 'edge_added':
+        if (!edges.some((e) => e.id === p.edge.id)) edges = [...edges, p.edge]
+        break
+      case 'edge_removed':
+        edges = edges.filter((e) => e.id !== p.edgeId)
+        break
+      case 'run_interrupted':
+      case 'inline_check_started':
+      case 'inline_check_result':
+      case 'feedback_sent':
+        set({ controlLog: [...s.controlLog, p].slice(-50) })
+        if ('nodeId' in p) flash.add(p.nodeId)
+        break
+      default:
+        break
+    }
+    set({ nodes, edges, version: p.graphVersion, flashIds: flash })
+    // 若详情面板正看着被更新的节点，刷新
+    if (s.selectedId && 'nodeId' in p && p.nodeId === s.selectedId) void get().selectNode(s.selectedId)
+  },
+
+  async selectNode(id) {
+    const runId = get().runId
+    if (!runId) return
+    set({ selectedId: id })
+    try {
+      set({ detail: await api.getNodeDetail(runId, id) })
+    } catch {
+      set({ detail: undefined })
+    }
+  },
+
+  async interrupt() {
+    const runId = get().runId
+    if (runId) await api.interruptRun(runId)
+  },
+
+  async verifyNode(id) {
+    const runId = get().runId
+    if (!runId) return
+    try {
+      await api.verifyNode(runId, id) // 状态变更经 SSE 自动回流到图
+    } catch {
+      /* ignore */
+    }
+    await get().selectNode(id) // 刷新详情（经验/状态）
+  },
+}))

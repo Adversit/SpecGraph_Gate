@@ -1,0 +1,15 @@
+{
+  "_comment": "合并进 .claude/settings.json（项目级）或 ~/.claude/settings.json。先启动 server（npm run start -w @specgraph/server，默认端口 4737），再重启 Claude Code 会话。若 ${CLAUDE_PROJECT_DIR} 不展开，改用 bridge/hook.mjs 的绝对路径。",
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Agent", "hooks": [ { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/bridge/hook.mjs\"", "timeout": 45 } ] },
+      { "matcher": "Write|Edit|Bash", "hooks": [ { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/bridge/hook.mjs\"", "timeout": 10 } ] }
+    ],
+    "PostToolUse": [
+      { "matcher": "Agent", "hooks": [ { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/bridge/hook.mjs\"", "timeout": 10 } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/bridge/hook.mjs\"", "timeout": 10 } ] }
+    ]
+  }
+}

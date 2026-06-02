@@ -1,0 +1,20 @@
+{
+  "name": "specgraph-gate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build": "npm run build -w @specgraph/shared",
+    "typecheck": "tsc -b packages/shared"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "tsx": "^4.19.2",
+    "vitest": "^3.0.5"
+  }
+}

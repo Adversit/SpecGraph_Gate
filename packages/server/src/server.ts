@@ -1,0 +1,116 @@
+// Fastify 应用：观察(/ingest)、HITL(/hitl/check)、REST(快照/详情/运行/打断)、SSE。
+// 对应架构 §9 API/SSE 契约。单用户本地，无鉴权。
+import Fastify, { type FastifyInstance } from 'fastify'
+import cors from '@fastify/cors'
+import type { SourceKind } from '@specgraph/shared'
+import { Store } from './store'
+
+export interface IngestBody {
+  source: SourceKind
+  runId: string
+  rootSummary?: string
+  raw: unknown
+}
+
+export async function buildServer(store: Store): Promise<FastifyInstance> {
+  const app = Fastify({ logger: false })
+  await app.register(cors, { origin: true })
+
+  // 观察通路
+  app.post<{ Body: IngestBody }>('/ingest', async (req) => {
+    const { source, runId, rootSummary, raw } = req.body
+    const patches = store.ingest({ source, runId, rootSummary, raw })
+    return { ok: true, patches }
+  })
+
+  // HITL 通路：返回给 hook 的裁决（allow / block+reason）
+  app.post<{ Body: IngestBody }>('/hitl/check', async (req) => {
+    const { source, runId, rootSummary, raw } = req.body
+    const { decision, verdict } = await store.hitlCheck({ source, runId, rootSummary, raw })
+    return { decision, verdict }
+  })
+
+  // 强制打断
+  app.post<{ Params: { projectId: string; runId: string } }>(
+    '/api/projects/:projectId/runs/:runId/interrupt',
+    async (req, reply) => {
+      const patch = store.interrupt(req.params.runId)
+      if (!patch) return reply.code(404).send({ error: 'run not found' })
+      return { ok: true, patch }
+    },
+  )
+
+  // Run 列表
+  app.get('/api/projects/:projectId/runs', async () => ({ runs: store.listRuns() }))
+
+  // 一致性报告
+  app.get<{ Querystring: { runId: string } }>('/api/projects/:projectId/report', async (req, reply) => {
+    const report = store.report(req.query.runId)
+    if (!report) return reply.code(404).send({ error: 'run not found' })
+    return report
+  })
+
+  // 保存节点布局
+  app.patch<{ Body: { runId: string; positions: Record<string, { x: number; y: number }> } }>(
+    '/api/projects/:projectId/graph-layout',
+    async (req, reply) => {
+      const ok = store.saveLayout(req.body.runId, req.body.positions)
+      if (!ok) return reply.code(404).send({ error: 'run not found' })
+      return { ok: true }
+    },
+  )
+
+  // 图快照
+  app.get<{ Querystring: { runId: string } }>('/api/projects/:projectId/graph', async (req, reply) => {
+    const snap = store.snapshot(req.query.runId)
+    if (!snap) return reply.code(404).send({ error: 'run not found' })
+    return snap
+  })
+
+  // 节点详情
+  app.get<{ Params: { nodeId: string }; Querystring: { runId: string } }>(
+    '/api/projects/:projectId/nodes/:nodeId',
+    async (req, reply) => {
+      const detail = store.nodeDetail(req.query.runId, req.params.nodeId)
+      if (!detail) return reply.code(404).send({ error: 'node not found' })
+      return detail
+    },
+  )
+
+  // 经验写回：验证节点（Gate 通过则 verified + 生成经验摘要）
+  app.post<{ Params: { nodeId: string }; Querystring: { runId: string } }>(
+    '/api/projects/:projectId/nodes/:nodeId/verify',
+    async (req, reply) => {
+      const res = store.verify(req.query.runId, req.params.nodeId)
+      if (!res) return reply.code(404).send({ error: 'node not found' })
+      return res
+    },
+  )
+
+  // 轮询降级：拿 after 之后的增量
+  app.get<{ Querystring: { runId: string; after?: string } }>(
+    '/api/projects/:projectId/events',
+    async (req) => {
+      const after = Number(req.query.after ?? 0)
+      return { events: store.patchesAfter(req.query.runId, after) }
+    },
+  )
+
+  // SSE 实时增量
+  app.get<{ Querystring: { runId: string } }>('/api/projects/:projectId/events/stream', (req, reply) => {
+    const runId = req.query.runId
+    reply.hijack()
+    const res = reply.raw
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    })
+    const snap = store.snapshot(runId)
+    res.write(`event: snapshot\ndata: ${JSON.stringify(snap ?? null)}\n\n`)
+    const unsub = store.subscribe(runId, (p) => res.write(`data: ${JSON.stringify(p)}\n\n`))
+    req.raw.on('close', () => unsub())
+  })
+
+  return app
+}

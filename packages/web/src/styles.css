@@ -1,0 +1,60 @@
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  font: 13px/1.5 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  background: #0b0e14; color: #cdd6f4;
+}
+
+.app {
+  display: grid; height: 100%;
+  grid-template-columns: 1fr 340px;
+  grid-template-rows: 48px 1fr 140px;
+  grid-template-areas: "top top" "canvas detail" "log detail";
+}
+.topbar {
+  grid-area: top; display: flex; align-items: center; gap: 10px;
+  padding: 0 14px; background: #11151c; border-bottom: 1px solid #222;
+}
+.canvas { grid-area: canvas; min-height: 0; }
+.detail {
+  grid-area: detail; padding: 12px; overflow: auto;
+  background: #0e121a; border-left: 1px solid #222;
+}
+.log {
+  grid-area: log; padding: 8px 12px; overflow: auto;
+  background: #0e121a; border-top: 1px solid #222;
+}
+
+select, button {
+  background: #1a1f29; color: #cdd6f4; border: 1px solid #333;
+  border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+}
+button:hover { border-color: #555; }
+button.danger { border-color: #f38ba8; color: #f38ba8; }
+button:disabled { opacity: 0.4; cursor: default; }
+
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid #444; }
+.badge.interruptible { color: #a6e3a1; border-color: #a6e3a1; }
+.badge.non_interruptible { color: #6c7086; }
+
+.empty { color: #6c7086; padding: 16px; font-style: italic; }
+
+.row { display: flex; gap: 8px; padding: 2px 0; }
+.row .k { color: #6c7086; min-width: 64px; }
+.field { margin: 8px 0; }
+.field .k { color: #89b4fa; font-size: 11px; text-transform: uppercase; }
+.field .v, pre.v {
+  margin: 2px 0 0; white-space: pre-wrap; word-break: break-word;
+  background: #11151c; border: 1px solid #222; border-radius: 6px; padding: 6px;
+  font: 12px/1.5 ui-monospace, Consolas, monospace; max-height: 180px; overflow: auto;
+}
+h3, h4 { margin: 8px 0 4px; }
+
+.logitems { display: flex; flex-direction: column; gap: 3px; }
+.logitem {
+  font: 12px ui-monospace, Consolas, monospace; padding: 2px 6px;
+  border-left: 3px solid #444; background: #11151c; border-radius: 3px;
+}
+.logitem.run_interrupted { border-color: #f38ba8; }
+.logitem.inline_check_result { border-color: #f9e2af; }
+.logitem.feedback_sent { border-color: #fab387; }
