@@ -12,6 +12,7 @@ import {
   type PhaseNode,
   type EvidenceKind,
   type NodeStatus,
+  type NodeProvenance,
   type ExperienceSummary,
   newGraphSnapshot,
 } from '@specgraph/shared'
@@ -36,6 +37,8 @@ export interface GraphEngineInit {
   rootIntentId: string
   rootSummary: string
   generatedAt: string
+  /** 观察到的原始节点的来源标记（按 Run.source 推导）。SpecGraph 派生节点单独标 'derived'。 */
+  provenance: NodeProvenance
 }
 
 export class GraphEngine {
@@ -43,8 +46,11 @@ export class GraphEngine {
   private evidence = new Map<string, StoredEvidence>()
   private evidenceCounter = 0
   private experiences = new Map<string, ExperienceSummary>()
+  /** 观察到的原始节点统一打这个来源标记。 */
+  private readonly originProvenance: NodeProvenance
 
   constructor(init: GraphEngineInit) {
+    this.originProvenance = init.provenance
     this.snapshot = newGraphSnapshot({
       projectId: init.projectId,
       runId: init.runId,
@@ -59,6 +65,7 @@ export class GraphEngine {
       runId: init.runId,
       status: 'running',
       label: init.rootSummary || 'Root Intent',
+      provenance: this.originProvenance,
       createdByEventId: 'init',
       summary: init.rootSummary,
     })
@@ -114,7 +121,7 @@ export class GraphEngine {
       case 'phase_started': {
         const node: PhaseNode = {
           id: ev.phaseId, type: 'phase', runId: ev.runId, status: 'running',
-          label: ev.title, createdByEventId: ev.eventId, atomicTaskIds: [],
+          label: ev.title, provenance: this.originProvenance, createdByEventId: ev.eventId, atomicTaskIds: [],
         }
         emit({ type: 'node_added', node })
         emit({ type: 'edge_added', edge: edge('belongs_to', ev.phaseId, this.snapshot.rootIntentId) })
@@ -128,7 +135,7 @@ export class GraphEngine {
         const parentId = ev.phaseId && this.getNode(ev.phaseId) ? ev.phaseId : this.snapshot.rootIntentId
         const node: AtomicTaskNode = {
           id: ev.taskId, type: 'atomic_task', runId: ev.runId, status: 'running',
-          label: ev.agentName || shorten(ev.prompt), createdByEventId: ev.eventId,
+          label: ev.agentName || shorten(ev.prompt), provenance: this.originProvenance, createdByEventId: ev.eventId,
           phaseId: parentId, sourcePrompt: ev.prompt, evidenceIds: [], gateReportIds: [],
         }
         emit({ type: 'node_added', node })

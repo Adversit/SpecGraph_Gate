@@ -11,6 +11,7 @@ import {
   type HookDecision,
   type GateReport,
   type ExperienceSummary,
+  provenanceForSource,
 } from '@specgraph/shared'
 import { GraphEngine, type StoredEvidence } from './graph/engine'
 import { getAdapter } from './adapters'
@@ -81,6 +82,7 @@ export class Store {
     const engine = new GraphEngine({
       projectId: run.projectId, runId: run.runId, graphId: run.graphId,
       rootIntentId: run.rootIntentId, rootSummary, generatedAt: run.startedAt,
+      provenance: provenanceForSource(run.source),
     })
     return { run, engine, events: [], patches: [], subscribers: new Set() }
   }

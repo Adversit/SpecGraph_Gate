@@ -25,6 +25,11 @@ export const EDGE_TYPES = [
 ] as const
 export type EdgeType = (typeof EDGE_TYPES)[number]
 
+// 节点来源（架构 §4.1）：前三者 = Claude Code 原始任务，derived = SpecGraph 派生。
+// 红线：不凭空捏造拆解，派生节点必标 derived。前端按来源着色。
+export const NODE_PROVENANCES = ['workflow_phase', 'teams_task', 'agent_call', 'derived'] as const
+export type NodeProvenance = (typeof NODE_PROVENANCES)[number]
+
 export const SEVERITIES = ['info', 'risk', 'critical_gap', 'blocker'] as const
 export type Severity = (typeof SEVERITIES)[number]
 
@@ -96,6 +101,7 @@ export interface NodeBase {
   runId: string
   status: NodeStatus
   label: string
+  provenance: NodeProvenance
   position?: Position
   createdByEventId: string
   replacedBy?: string[]
@@ -298,6 +304,20 @@ export interface SourceAdapter {
 export function createSeq(start = 0): () => number {
   let n = start
   return () => ++n
+}
+
+/** 观察到的原始节点按来源标 provenance（SpecGraph 派生节点单独标 'derived'，不走这里）。 */
+export function provenanceForSource(source: SourceKind): NodeProvenance {
+  switch (source) {
+    case 'claude_workflow':
+      return 'workflow_phase'
+    case 'glidecode_teams':
+      return 'teams_task'
+    case 'goal':
+    case 'generic':
+    default:
+      return 'agent_call'
+  }
 }
 
 export function isNodeStatus(v: unknown): v is NodeStatus {

@@ -7,6 +7,7 @@ import {
   isAtomicTaskNode,
   isTerminalStatus,
   newGraphSnapshot,
+  provenanceForSource,
   NODE_STATUSES,
   type AtomicTaskNode,
   type PhaseNode,
@@ -85,5 +86,14 @@ describe('newGraphSnapshot', () => {
     expect(g.edges).toEqual([])
     expect(g.layout).toEqual({})
     expect(g.rootIntentId).toBe('root')
+  })
+})
+
+describe('provenanceForSource', () => {
+  it('按来源映射原始节点 provenance', () => {
+    expect(provenanceForSource('claude_workflow')).toBe('workflow_phase')
+    expect(provenanceForSource('glidecode_teams')).toBe('teams_task')
+    expect(provenanceForSource('goal')).toBe('agent_call')
+    expect(provenanceForSource('generic')).toBe('agent_call')
   })
 })

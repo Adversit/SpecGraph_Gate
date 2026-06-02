@@ -36,14 +36,17 @@ export function GraphView() {
   const rfNodes: Node[] = nodes.map((n) => {
     const c = STATUS[n.status]
     const flashed = flash.has(n.id)
+    // provenance：原始任务实线，SpecGraph 派生虚线 + 角标（前端报告 §3.3）
+    const derived = n.provenance === 'derived'
+    const label = `${derived ? '⌁ 派生 · ' : ''}${TYPE_LABEL[n.type]}  ${n.label}`
     return {
       id: n.id,
       position: pos[n.id] ?? { x: 0, y: 0 },
-      data: { label: `${TYPE_LABEL[n.type]}  ${n.label}` },
+      data: { label },
       style: {
         background: c.bg,
         color: '#e6e6e6',
-        border: `2px solid ${flashed ? '#ffd866' : c.border}`,
+        border: `2px ${derived ? 'dashed' : 'solid'} ${flashed ? '#ffd866' : c.border}`,
         borderRadius: 8,
         fontSize: 12,
         opacity: c.opacity,

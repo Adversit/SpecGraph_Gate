@@ -6,6 +6,7 @@ function makeEngine() {
   return new GraphEngine({
     projectId: 'proj', runId: 'r1', graphId: 'g1',
     rootIntentId: 'root', rootSummary: '构建一个工具', generatedAt: '2026-06-01T00:00:00Z',
+    provenance: 'agent_call',
   })
 }
 
@@ -26,6 +27,19 @@ describe('GraphEngine 初始快照', () => {
     expect(g.graphVersion).toBe(0)
     expect(g.nodes).toHaveLength(1)
     expect(g.nodes[0]!.type).toBe('root_intent')
+  })
+})
+
+describe('provenance（红线：观察到的原始节点标来源，绝不标 derived）', () => {
+  it('根/阶段/子任务都打 init 传入的来源标记，无一为 derived', () => {
+    const engine = makeEngine()
+    feed(engine, [
+      { type: 'phase_started', phaseId: 'p1', title: '开发' },
+      { type: 'subagent_started', taskId: 't1', phaseId: 'p1', prompt: '写后端' },
+    ])
+    const nodes = engine.getSnapshot().nodes
+    expect(nodes.every((n) => n.provenance === 'agent_call')).toBe(true)
+    expect(nodes.some((n) => n.provenance === 'derived')).toBe(false)
   })
 })
 
