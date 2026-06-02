@@ -111,6 +111,17 @@ type NodeStatus =
 4. 阻塞节点用风险颜色标记。
 5. 执行中节点显示动态状态。
 
+#### 另一维度：按 provenance（来源）着色
+
+节点除状态外还带 `provenance`，需在视觉上区分「Claude Code 给的原始任务」与「SpecGraph 派生的更细节点」（如用边框/底纹做第二维度，避免和状态色冲突）：
+
+| provenance | 含义 | 视觉建议 |
+|---|---|---|
+| `workflow_phase` / `teams_task` / `agent_call` | Claude Code 原始任务 | 实线边框（"真跑过"） |
+| `derived` | SpecGraph 派生的更细节点 | 虚线边框 + 角标（"我们推断的"） |
+
+> 红线：派生节点必须可一眼识别，不能让人误以为是真实跑过的任务。
+
 ### 3.4 支持节点动态新增和更新
 
 SpecGraph Gate 的图不是静态图，而是会随着 Workflow 执行不断变化。

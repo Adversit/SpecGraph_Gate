@@ -121,7 +121,7 @@ SpecGraph_Gate_PRD/
 | M2 | ✅ 完成 | GraphEngine + 3 个 Adapter + Store + Fastify(ingest/SSE/REST/hitl)；端到端冒烟通过 |
 | M3 | ✅ 骨架完成 | `@specgraph/web`：Vite+React+React Flow，SSE 实时图 + 状态着色 + 详情 + HITL 控件；`vite build` 通过。**视觉效果需人工跑 dev 查看** |
 | M4 | ⏳ 写完待 live 验证 | `bridge/hook.mjs` + settings 片段；需你在真实 `/goal` 会话验证（架构 §11） |
-| M5 | ✅ 完成 | 内联 HITL 通路 + **AnthropicJudge**（LLM 判官：结构化 JSON + zod 校验 + fail-open；默认 `claude-opus-4-8`，`SPECGRAPH_JUDGE_MODEL` 可覆盖；system 走 prompt 缓存）。纯逻辑 8 单测绿。设 `ANTHROPIC_API_KEY` 启用真实判官，否则回退放行桩 |
+| M5 | ✅ 初版 · 🔄 待按新架构重构 | 内联 HITL 通路 + `AnthropicJudge`（API 单判官）已跑通（8 单测绿）。**但需求评审后架构已变**：判官改成 **JudgeProvider 抽象**（订阅优先）+ **确定性编排 + 三类 scoped 审查子智能体**（单节点/关联/父目标，无持全图主）。详见架构 §7.1/7.2、PRD §9.17(15–18)、系统图解「智能体结构」。待重构 |
 | M6 | ✅ 完成 | 确定性 Atomic/Parent Gate + 一致性报告；11 单测绿。L3 对抗式复核待接 |
 | M7 | ✅ 完成 | verify 动作：Gate 通过→节点 verified + 生成经验摘要回写绑定；`POST …/nodes/:id/verify` + 前端"验证(写回经验)"按钮；5 单测绿 |
 | 持久化 | ✅ 完成 | `node:sqlite`（零依赖）：runs/events/experiences/layout；事件为事实源，重启**重放重建**图 + 经验 + 布局；可注入（不传 db 则纯内存）；3 单测绿 |
@@ -132,10 +132,16 @@ SpecGraph_Gate_PRD/
 
 ---
 
-## 9. 下一步（按优先级）
+## 9. 下一步（需求已评审锁定，按此开发）
 
-1. **M4 live 验证**（需你）：启动 server，挂 `bridge/settings-hooks.json`，跑一个真实 `/goal` 任务，按架构 §11 判定地基；据结果回填架构 §6/§11、本文档 M4。**设 `ANTHROPIC_API_KEY` 后即用真实判官**，观察内联 deny 是否被主智能体采纳。
-2. **M3 视觉走查**：`npm run dev -w @specgraph/web` 打开界面，对照前端报告 §13 审查清单核对。
-3. **判官增强（可选）**：L3 对抗式复核、按风险升级 effort/模型、检测预算上限（PRD §16.5）。
+> 终极目标 = **图层一致性（Related/Parent）**；图形化人审为第二亮点。以下是把这个核心落地的顺序。
 
-> M0–M7 + 持久化全部落地；唯一剩余的硬项是 M4 live 验证（需真实 Claude Code 环境）。
+1. **判官重构成 `JudgeProvider` 抽象**（订阅优先）：`SubagentProvider`(.claude/agents) / `ClaudeCliProvider`(claude -p) / `AnthropicProvider`(API)。
+2. **审查编排（确定性）**：读图、切 **scoped 上下文**、派发、聚合；**不设持全图的 LLM 主**。
+3. **三类 scoped 审查子智能体**：单节点（→subagent）、关联（节点+邻居）、父目标（父+子摘要）。
+4. **经验沉淀 schema 改版**：`ExperienceSummary` → 两段式「处理原则与方法 + 原因分析」（架构 §4.7、PRD §9.16）。
+5. **节点 `provenance` 字段** + 前端按来源着色（架构 §4.4、PRD §10.2）。
+6. **M4 live 验证**（需你）：真实 `/goal` 跑通 hook + HITL。
+7. M3 视觉走查（前端按你意见后续慢慢加）。
+
+> 已落地：数据契约 / 图引擎 / 适配器 / 确定性 Gate / 报告 / 持久化 / 前端骨架（56 单测）。**核心一致性的语义层（Related/Parent + provider）是本轮重构重点。**

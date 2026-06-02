@@ -102,6 +102,12 @@ type NodeType =
   | 'root_intent' | 'phase' | 'atomic_task'
   | 'evidence' | 'gate_report' | 'experience'
 
+// 节点来源：区分「Claude Code 给的原始任务」与「SpecGraph 自己派生的更细原子节点」。
+// 红线：不凭空捏造拆解；派生节点必须标 'derived'，否则图会骗人。
+type NodeProvenance =
+  | 'workflow_phase' | 'teams_task' | 'agent_call'   // 来自 Claude Code 的原始任务
+  | 'derived'                                        // SpecGraph 派生的更细节点
+
 type NodeStatus =                       // 与前端报告 §3.3 一致
   | 'pending' | 'running' | 'completed' | 'verified'
   | 'needs_rework' | 'needs_recheck' | 'blocked' | 'skipped' | 'deprecated'
@@ -171,6 +177,7 @@ interface NodeBase {
   status: NodeStatus
   label: string
   position?: { x: number; y: number }   // 用户布局；可空
+  provenance: NodeProvenance             // 来源：原始任务 vs SpecGraph 派生
   createdByEventId: string
   replacedBy?: string[]                  // 拆分/替换链，保可追踪
 }
@@ -270,20 +277,22 @@ interface GateReport {
   createdAt: string
 }
 
+// 经验沉淀 = 给「编排者（执行主智能体）」的方法论，不是代码细节。
+// 重点记录：我们具体改进了什么、提示词该怎么写更优。
 interface ExperienceSummary {
   summaryId: string
   nodeId: string
-  done: string
-  howImplemented: string
-  externalInterface?: string
-  keyFiles: string[]
-  testEvidence?: string
-  knownRisks?: string
-  downstreamNotes?: string
-  reusable?: string
-  avoid?: string
+  // ① 处理原则与方法
+  principle: string            // 处理这类问题应遵循的原则
+  addedConstraints: string[]   // 具体加了哪些关键词 / 约束条件
+  // ② 原因分析
+  problemSource: string        // 问题的来源与具体表现
+  conclusion: string           // 分析后得出的结论
+  reusableTo?: string          // 适用于哪类后续任务 / 可跨项目复用
 }
 ```
+
+> 说明：旧版 `done/keyFiles/testEvidence` 是「代码细节」，方向错了——经验给的是编排者下次**怎么把活派得更好、提示词怎么写**的方法论。代码细节本就在节点的证据里，不必在经验里重复。
 
 > 实现补充（`@specgraph/shared`，与本节同步）：
 > - `EventCore` = `ExecutionEvent` 去掉 `BaseEvent`（eventId/runId/ts）后的语义部分；Source Adapter 产出 `EventCore[]`，后端补身份。
@@ -354,7 +363,7 @@ type HookDecision =
 ```text
 PreToolUse(Agent) 命中
    → Bridge 同步 POST /hitl/check（带当前上下文）
-   → Gate Engine 跑内联一致性检测（Claude API）
+   → 审查编排切 scoped 上下文 → judge provider 跑内联一致性检测（订阅优先）
    → 一致：返回 { action: 'allow' }
    → 不一致：返回 { action: 'block', reason: 差异点+建议 }
    → Bridge 按 hook 协议输出该裁决；block 的 reason 进入主智能体上下文
@@ -374,14 +383,46 @@ PreToolUse(Agent) 命中
 |---|---|---|---|
 | L0 Schema Gate | 字段完整性（Prompt/目标/Result/Evidence/Contract） | 确定性校验 | 节点状态流转时 |
 | L1 Signal Gate | 测试失败、证据缺失、越界修改、文件冲突、依赖未满足 | 确定性规则（读事件/diff/状态） | 事后 + 内联 |
-| L2 Semantic Gate | Prompt-Result 对齐、目标覆盖、父目标支撑、边界合理性 | Claude API | 高风险节点 / 内联 |
-| L3 Converge Gate | 对抗式复核 | Claude API（独立上下文 Fresh Reviewer） | 关键模块/父目标缺口 |
+| L2 Semantic Gate | Prompt-Result 对齐、目标覆盖、父目标支撑、边界合理性 | Judge provider（订阅优先，可换） | 高风险节点 / 内联 |
+| L3 Converge Gate | 对抗式复核 | Judge provider（独立上下文 Fresh Reviewer） | 关键模块/父目标缺口 |
 
 - 事后三类 Gate（atomic_node / related_node / parent_goal）产出 `GateReport`，作为节点标注叠加，**不直接改图**（图改动只走事件→Patch）。
-- 内联 Gate（inline_consistency）用于 §6.2 的 HITL 裁决，输出 `InlineVerdict`。
 - 低成本信号优先（L0/L1）；只有需要语义判断时才升 L2/L3，受预算约束。
 
-> 实现现状：L0/L1（schema/signal）+ Atomic/Parent Gate + 一致性报告为确定性规则，已落地。内联 L2 判官 = `AnthropicJudge`（`@anthropic-ai/sdk`，结构化 JSON + zod 校验 + **fail-open**，默认 `claude-opus-4-8`，`SPECGRAPH_JUDGE_MODEL` 可覆盖，system 走 prompt 缓存）；经 `InlineChecker` 注入 `Store`，无 `ANTHROPIC_API_KEY` 时回退放行桩。L3 对抗式复核待接。
+### 7.1 审查编排与 scoped 审查子智能体（核心）
+
+> **审查侧没有「持全图的 LLM 主智能体」**——那会把整张图塞进一个窗口，违背本产品「减上下文冗余」的初衷。改为：确定性编排 + 扁平 scoped 审查子智能体。
+
+- **审查编排（确定性 · 非 LLM）**：读图、为每个检查切出 **scoped 上下文**、派发给审查子智能体、聚合裁决成反馈。切片/聚合是机械活，用代码，**不占 LLM 窗口**。
+- **三类 scoped 审查子智能体**（各自只看一小片）：
+
+| 审查子智能体 | scoped 上下文 | GateKind |
+|---|---|---|
+| 单节点审查 | 1 个节点（prompt + result + 验收） | `atomic_node` |
+| 关联审查 | 该节点 + 直接邻居（依赖/并行/影响） | `related_node` |
+| 父目标审查 | 父节点 + 各子节点摘要 | `parent_goal` |
+
+- **产物只回执行主智能体**（聚合后的反馈很小），不直接喂执行子智能体。
+
+### 7.2 JudgeProvider 抽象（判官怎么调 · 可换 · 订阅优先）
+
+> 把「具体怎么调模型」从 Gate 解耦。Gate 只认接口，provider 随便换；**默认走订阅、不用 API key**。
+
+```ts
+interface JudgePrompt { system: string; user: string }   // 由编排把 scoped 上下文渲染成
+interface JudgeProvider {
+  name: string
+  judge(prompt: JudgePrompt): Promise<InlineVerdict | null>  // 失败返回 null → fail-open
+}
+```
+
+| Provider | 机制 | 主要用途 |
+|---|---|---|
+| `SubagentProvider` | `.claude/agents/` 原生子智能体（订阅） | 单节点审查（不需要全图） |
+| `ClaudeCliProvider` | `claude -p`（订阅，可 `--model` 指弱模型） | 关联 / 父目标审查 |
+| `AnthropicProvider` | `@anthropic-ai/sdk`（API） | 已接，备选 / 可换别家 |
+
+> 实现现状：L0/L1（确定性）+ 事后 Atomic/Parent Gate + 报告已落地；内联判官目前是 `AnthropicProvider`（API）+ 放行桩。**下一步**：① 判官重构成 `JudgeProvider`；② 单节点→`SubagentProvider`、关联/父目标→`ClaudeCli`/`Anthropic`；③ 审查编排切 scoped 上下文。
 
 ---
 
