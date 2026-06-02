@@ -3,8 +3,9 @@
 // 订阅优先：单节点→SubagentProvider，关联/父目标→ClaudeCliProvider，备选 AnthropicProvider。
 import { spawn } from 'node:child_process'
 import Anthropic from '@anthropic-ai/sdk'
-import type { GateKind, JudgeProvider } from '@specgraph/shared'
-import { VerdictSchema, extractJson, toInlineVerdict } from './judge'
+import type { GateFinding, GateKind, JudgeProvider } from '@specgraph/shared'
+import { VerdictSchema, extractJson, toInlineVerdict, buildPrompt } from './judge'
+import { allowAllChecker, type CheckContext, type InlineChecker } from '../checker'
 
 /** transport：把渲染好的 system/user 发给某后端，拿回原始文本。失败可抛错（由 provider fail-open）。 */
 export type JudgeTransport = (system: string, user: string) => Promise<string>
@@ -88,4 +89,29 @@ export function subagentProvider(opts: { agent?: string; run?: CliRunner } = {})
   const args = ['-p', '--agent', agent]
   const transport: JudgeTransport = (system, user) => run(args, `${system}\n\n${user}`)
   return makeJudgeProvider('subagent', transport)
+}
+
+// ── 内联通路适配：把 JudgeProvider 包成 InlineChecker（HITL 用） ──
+
+/** 把一个 JudgeProvider 适配成内联 checker：用 buildPrompt 渲染 CheckContext，裁决填回 nodeId。 */
+export function providerChecker(provider: JudgeProvider): InlineChecker {
+  return {
+    async check(ctx: CheckContext) {
+      const v = await provider.judge(buildPrompt(ctx))
+      if (!v || v.consistent) return { consistent: true, findings: [] } // null=fail-open
+      const findings: GateFinding[] = v.findings.map((f) => ({
+        ...f,
+        affectedNodeIds: f.affectedNodeIds.length ? f.affectedNodeIds : ctx.nodeId ? [ctx.nodeId] : [],
+      }))
+      return { consistent: false, findings, ...(v.suggestion ? { suggestion: v.suggestion } : {}) }
+    },
+  }
+}
+
+/** 默认内联判官（订阅优先）：默认 claude -p；SPECGRAPH_JUDGE_BACKEND=anthropic|none 可切换。 */
+export function makeDefaultChecker(): InlineChecker {
+  const backend = process.env.SPECGRAPH_JUDGE_BACKEND
+  if (backend === 'none') return allowAllChecker
+  if (backend === 'anthropic' && process.env.ANTHROPIC_API_KEY) return providerChecker(anthropicProvider())
+  return providerChecker(claudeCliProvider()) // 默认：订阅 claude -p，无需 API key
 }

@@ -112,9 +112,3 @@ export function anthropicJudgeCall(opts: { model?: string; apiKey?: string } = {
     return parsed.success ? parsed.data : null
   }
 }
-
-/** 工厂：有 ANTHROPIC_API_KEY 则返回真实判官，否则返回 undefined（调用方回退放行桩）。 */
-export function makeAnthropicChecker(): InlineChecker | undefined {
-  if (!process.env.ANTHROPIC_API_KEY) return undefined
-  return new AnthropicJudge(anthropicJudgeCall())
-}
