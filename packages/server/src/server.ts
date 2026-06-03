@@ -1,5 +1,7 @@
 // Fastify 应用：观察(/ingest)、HITL(/hitl/check)、REST(快照/详情/运行/打断)、SSE。
 // 对应架构 §9 API/SSE 契约。单用户本地，无鉴权。
+import { readFileSync, existsSync, statSync } from 'node:fs'
+import { join, normalize } from 'node:path'
 import Fastify, { type FastifyInstance } from 'fastify'
 import cors from '@fastify/cors'
 import type { SourceKind } from '@specgraph/shared'
@@ -12,7 +14,18 @@ export interface IngestBody {
   raw: unknown
 }
 
-export async function buildServer(store: Store): Promise<FastifyInstance> {
+export interface ServerOptions {
+  /** 内置前端构建产物目录（packages/web/dist）。提供则同源托管 UI，免单独跑 vite。 */
+  webDist?: string
+}
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.png': 'image/png', '.woff2': 'font/woff2', '.map': 'application/json',
+}
+
+export async function buildServer(store: Store, opts: ServerOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: false })
   await app.register(cors, { origin: true })
 
@@ -127,6 +140,21 @@ export async function buildServer(store: Store): Promise<FastifyInstance> {
     const unsub = store.subscribe(runId, (p) => res.write(`data: ${JSON.stringify(p)}\n\n`))
     req.raw.on('close', () => unsub())
   })
+
+  // 同源托管前端构建产物（SPA fallback）：未命中 API 路由的 GET 请求 → 静态文件 / index.html
+  if (opts.webDist && existsSync(opts.webDist)) {
+    const dist = opts.webDist
+    app.setNotFoundHandler((req, reply) => {
+      if (req.method !== 'GET') return reply.code(404).send({ error: 'not found' })
+      const urlPath = (req.url.split('?')[0] || '/').replace(/^\/+/, '') || 'index.html'
+      let file = normalize(join(dist, urlPath))
+      if (!file.startsWith(normalize(dist)) || !existsSync(file) || statSync(file).isDirectory()) {
+        file = join(dist, 'index.html')
+      }
+      const ext = file.slice(file.lastIndexOf('.'))
+      return reply.type(MIME[ext] ?? 'application/octet-stream').send(readFileSync(file))
+    })
+  }
 
   return app
 }

@@ -1,0 +1,8 @@
+{
+  "name": "specgraph-gate",
+  "description": "复杂多智能体任务的执行可视化与一致性增强层：观察 /goal、teams、Workflow 的子任务 fan-out，实时画图 + 运行中/事后一致性审查。",
+  "version": "0.1.0",
+  "author": { "name": "Adversit" },
+  "homepage": "https://github.com/Adversit/SpecGraph_Gate",
+  "repository": "https://github.com/Adversit/SpecGraph_Gate"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "specgraph-local",
+  "owner": { "name": "Adversit" },
+  "plugins": [
+    {
+      "name": "specgraph-gate",
+      "source": ".",
+      "description": "SpecGraph Gate —— 执行可视化与一致性增强层（观察 /goal·teams·Workflow，实时图 + 一致性审查）。"
+    }
+  ]
+}

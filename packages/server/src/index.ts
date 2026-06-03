@@ -1,4 +1,6 @@
-// 入口：启动本地 server。
+// 入口：启动本地 server（同源托管前端 dist）。
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 import { Store } from './store'
 import { buildServer } from './server'
 import { makeDefaultChecker, claudeCliProvider, anthropicProvider, type ProviderSet } from './gate/providers'
@@ -28,7 +30,9 @@ if (backendEnv !== 'none') {
 const inlineEnabled = process.env.SPECGRAPH_INLINE === '1'
 const db = new SqliteDb(DB_PATH)
 const store = new Store({ checker, providers, inlineEnabled, db })
-const app = await buildServer(store)
+const here = dirname(fileURLToPath(import.meta.url))
+const webDist = join(here, '../../web/dist') // packages/web/dist（需先 npm run build -w @specgraph/web）
+const app = await buildServer(store, { webDist })
 
 process.on('SIGINT', () => {
   db.close()
@@ -38,7 +42,7 @@ process.on('SIGINT', () => {
 app
   .listen({ port: PORT, host: '127.0.0.1' })
   .then(() => {
-    console.log(`SpecGraph Gate server → http://127.0.0.1:${PORT}`)
+    console.log(`SpecGraph Gate → http://localhost:${PORT}  （UI + API 同源）`)
     console.log(`持久化：${DB_PATH}（node:sqlite）`)
     console.log(`判官后端：${backendLabel}`)
     console.log(`运行中一致性检查：${inlineEnabled ? '默认开' : '默认关（纯观察，前端可开）'}`)
