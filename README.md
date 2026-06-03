@@ -22,32 +22,40 @@ packages/
 
 ```bash
 npm install            # 安装 workspace 依赖
-npm test               # 跑全部单测（Vitest，当前 86 个）
-npm run build          # 构建 shared 类型
+npm test               # 跑全部单测（Vitest，当前 94 个）
+npm run build -w @specgraph/shared   # 构建 shared 类型
+npm run build -w @specgraph/web      # 构建前端（server 同源托管）
 ```
 
-## 运行
+## 运行（一个进程：UI + API 同源）
 
 ```bash
-# 1) 启动后端（默认端口 4737）
-#    设 ANTHROPIC_API_KEY 启用真实内联判官；不设则用放行桩。
-#    可选 SPECGRAPH_JUDGE_MODEL 换判官模型（默认 claude-opus-4-8）。
-npm run start -w @specgraph/server
+# 起 server —— 同时托管前端构建产物，打开 http://localhost:4737 即可
+node cli/specgraph.mjs start          # 等价于 npm run start -w @specgraph/server（会自动构建前端）
+# 判官默认走 claude -p（订阅，无需 API key）；SPECGRAPH_JUDGE_BACKEND=anthropic|none 可切。
+# 运行中一致性检查默认关（纯观察）；前端开关或 SPECGRAPH_INLINE=1 开启。
+```
 
-# 2) 启动前端（http://localhost:5173，已代理 /api 到后端）
-npm run dev -w @specgraph/web
+## 作为 Claude Code 插件接入
 
-# 3) 接入一次真实执行（可中断场景，需在真实 Claude Code 会话里验证）
-#    把 bridge/settings-hooks.json 的 hooks 段合并进 .claude/settings.json，
-#    重启会话后跑一个 /goal 任务，前端选择对应 Run 即可看到实时图。
+启用 `specgraph-gate` 插件后，hooks 全局自动观察每个会话的 `Agent` 子任务派发（无需改项目 `.claude`）。
+新开会话跑 `/goal` / Workflow → 浏览器看实时图 + 一致性审查。完整步骤（含 TUI Video Cutter 测试 `/goal`）见
+[`docs/PLUGIN_TEST_GUIDE.md`](./docs/PLUGIN_TEST_GUIDE.md)。
+
+```text
+# 持久安装
+/plugin marketplace add <本仓库路径>
+/plugin install specgraph-gate@specgraph-local
+# 或单次试用： claude --plugin-dir <本仓库路径>
 ```
 
 ## 现状（MVP）
 
-- ✅ 数据契约、后端（图引擎 / 适配器 / 三类 Gate / 经验写回 / REST+SSE）、内联 LLM 判官、SQLite 持久化、前端骨架；端到端冒烟通过，**86 单测绿**。
-- ✅ 核心一致性层：`JudgeProvider` 抽象（订阅优先）+ 确定性审查编排（无持全图 LLM 主）+ 三类 scoped 审查子（单节点/关联/父目标）+ 经验两段式 + 节点 `provenance`（前端按来源着色）。审查编排接入 store/HITL 通路 + CLI/subagent provider live 验证为后续项。
-- ✅ 内联一致性判官 `AnthropicJudge`（默认 `claude-opus-4-8`，结构化 JSON + fail-open）。设 `ANTHROPIC_API_KEY` 启用，否则放行桩。可用 `SPECGRAPH_JUDGE_MODEL` 换模型。
+- ✅ 数据契约、后端（图引擎 / 适配器 / 三类 Gate / 经验写回 / REST+SSE / 同源托管 UI）、SQLite 持久化、前端；端到端 smoke 通过，**94 单测绿**。
+- ✅ 核心一致性层：`JudgeProvider`（**默认 claude -p 订阅**）+ 确定性审查编排（无持全图 LLM 主）+ 三类 scoped 审查子（单节点/关联/父目标）+ 经验两段式 + 节点 `provenance`，已接进 `store.review` / `POST /review` / `gate_completed` SSE。
+- ✅ 运行中一致性检查可开关（默认关 = 纯观察、零 LLM；前端开关 / `SPECGRAPH_INLINE=1`）；`/health`、`/config` 端点。
+- ✅ 插件化：Claude Code 插件（hooks 自动观察）+ `specgraph` CLI（start/open/health/init）+ 明/暗/自动主题前端。
 - ✅ 持久化 `node:sqlite`（零依赖）：事件为事实源，重启重放重建图。`SPECGRAPH_DB` 指定库文件（默认 `specgraph.db`）。
-- ⏳ Hook Bridge + `/goal` 适配器已写，**需在真实 Claude Code 环境 live 验证**（见 `spike/README.md`、架构文档 §11）。
+- 🔶 hook 路径已 runtime 验证（真实 Agent payload 驱动建图）；**交互式 `/goal` live 待真实会话**（见 `docs/PLUGIN_TEST_GUIDE.md`）。
 
 详见 [`docs/SpecGraph_Gate_MVP_Execution_Plan_v0.1.md`](./docs/SpecGraph_Gate_MVP_Execution_Plan_v0.1.md) §8 进度。

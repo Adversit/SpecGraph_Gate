@@ -442,8 +442,11 @@ interface JudgeProvider {
 ### 9.1 REST
 
 ```http
+GET  /health                                   # 探活（CLI / SessionStart 用）
+GET  /api/projects/:projectId/config           # 读运行中检查开关 { inlineCheckEnabled }
+POST /api/projects/:projectId/config           # 写运行中检查开关（前端控制）
 POST /ingest                                  # Hook Bridge 上报原始事件
-POST /hitl/check                               # 内联一致性裁决（同步返回 HookDecision）
+POST /hitl/check                               # 内联一致性裁决（开关开才调判官，否则纯观察放行）
 GET  /api/projects/:projectId/runs             # Run 列表
 GET  /api/projects/:projectId/graph?runId=     # GraphSnapshot
 GET  /api/projects/:projectId/nodes/:nodeId    # 节点详情：{ node, evidence[], gateReports[], experience? }
