@@ -24,8 +24,10 @@ if (backendEnv !== 'none') {
     backendLabel = 'claude -p（订阅）'
   }
 }
+// 运行中 inline 检查默认关（纯观察建图）；SPECGRAPH_INLINE=1 默认开，或前端运行时切换。
+const inlineEnabled = process.env.SPECGRAPH_INLINE === '1'
 const db = new SqliteDb(DB_PATH)
-const store = new Store({ checker, providers, db })
+const store = new Store({ checker, providers, inlineEnabled, db })
 const app = await buildServer(store)
 
 process.on('SIGINT', () => {
@@ -38,7 +40,8 @@ app
   .then(() => {
     console.log(`SpecGraph Gate server → http://127.0.0.1:${PORT}`)
     console.log(`持久化：${DB_PATH}（node:sqlite）`)
-    console.log(`内联一致性判官 + 事后审查：${backendLabel}`)
+    console.log(`判官后端：${backendLabel}`)
+    console.log(`运行中一致性检查：${inlineEnabled ? '默认开' : '默认关（纯观察，前端可开）'}`)
   })
   .catch((err) => {
     console.error(err)

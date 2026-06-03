@@ -7,7 +7,8 @@ import type { FastifyInstance } from 'fastify'
 const fixedNow = () => '2026-06-01T00:00:00Z'
 
 async function appWith(checker?: InlineChecker): Promise<{ app: FastifyInstance; store: Store }> {
-  const store = new Store({ now: fixedNow, ...(checker ? { checker } : {}) })
+  // 注入 checker 的测试默认开启运行中检查（否则纯观察会直接放行，到不了判官）
+  const store = new Store({ now: fixedNow, ...(checker ? { checker, inlineEnabled: true } : {}) })
   const app = await buildServer(store)
   return { app, store }
 }
@@ -75,6 +76,45 @@ describe('POST /hitl/check', () => {
       payload: { source: 'claude_workflow', runId: 'r1', raw: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'u1', tool_input: { task: 'x' } } },
     })
     expect(res.json().decision).toEqual({ action: 'allow' })
+  })
+})
+
+describe('运行中检查开关（observe-only 默认 + 可切换）', () => {
+  const denyChecker: InlineChecker = {
+    async check() {
+      return { consistent: false, findings: [{ severity: 'risk', finding: '越界', affectedNodeIds: [], blocking: true }], suggestion: '收敛' }
+    },
+  }
+
+  it('默认关：即使判官会 deny，也只观察建图 + 放行（零 LLM）', async () => {
+    const store = new Store({ now: fixedNow, checker: denyChecker }) // inlineEnabled 默认 false
+    const app = await buildServer(store)
+    const res = await app.inject({
+      method: 'POST', url: '/hitl/check',
+      payload: { source: 'goal', runId: 'r1', raw: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'u1', tool_input: { task: 'x' } } },
+    })
+    expect(res.json().decision).toEqual({ action: 'allow' })
+    const g = await app.inject({ method: 'GET', url: '/api/projects/local/graph?runId=r1' })
+    expect(g.json().nodes.some((n: { id: string }) => n.id === 'u1')).toBe(true) // 仍建了节点
+  })
+
+  it('POST /config 开启后 → 判官介入 → block', async () => {
+    const store = new Store({ now: fixedNow, checker: denyChecker })
+    const app = await buildServer(store)
+    const cfg = await app.inject({ method: 'POST', url: '/api/projects/local/config', payload: { inlineCheckEnabled: true } })
+    expect(cfg.json().inlineCheckEnabled).toBe(true)
+    const res = await app.inject({
+      method: 'POST', url: '/hitl/check',
+      payload: { source: 'goal', runId: 'r1', raw: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'u1', tool_input: { task: 'x' } } },
+    })
+    expect(res.json().decision).toEqual({ action: 'block', reason: '收敛' })
+  })
+
+  it('GET /health → ok', async () => {
+    const { app } = await appWith()
+    const res = await app.inject({ method: 'GET', url: '/health' })
+    expect(res.statusCode).toBe(200)
+    expect(res.json().ok).toBe(true)
   })
 })
 

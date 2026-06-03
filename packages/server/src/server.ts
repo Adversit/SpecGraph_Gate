@@ -16,6 +16,16 @@ export async function buildServer(store: Store): Promise<FastifyInstance> {
   const app = Fastify({ logger: false })
   await app.register(cors, { origin: true })
 
+  // 健康探测（SessionStart / CLI 用来判断 server 是否在跑）
+  app.get('/health', async () => ({ ok: true, service: 'specgraph-gate' }))
+
+  // 运行中一致性检查开关（前端读/写）
+  app.get('/api/projects/:projectId/config', async () => store.getConfig())
+  app.post<{ Body: { inlineCheckEnabled: boolean } }>('/api/projects/:projectId/config', async (req) => {
+    store.setInlineCheck(!!req.body.inlineCheckEnabled)
+    return store.getConfig()
+  })
+
   // 观察通路
   app.post<{ Body: IngestBody }>('/ingest', async (req) => {
     const { source, runId, rootSummary, raw } = req.body

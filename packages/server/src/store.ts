@@ -43,6 +43,8 @@ export interface StoreOptions {
   checker?: InlineChecker
   /** 事后多范围审查的判官集合（订阅优先）。不传则审查 fail-open 全放行（测试/离线安全）。 */
   providers?: ProviderSet
+  /** 运行中（inline）一致性检查默认开关。默认 false=纯观察建图；true 才在执行中调判官。 */
+  inlineEnabled?: boolean
   projectId?: string
   db?: Db
 }
@@ -53,6 +55,7 @@ export class Store {
   private now: () => string
   private checker: InlineChecker
   private providers: ProviderSet
+  private inlineEnabled: boolean
   private projectId: string
   private db?: Db
 
@@ -60,9 +63,18 @@ export class Store {
     this.now = opts.now ?? (() => new Date().toISOString())
     this.checker = opts.checker ?? allowAllChecker
     this.providers = opts.providers ?? {}
+    this.inlineEnabled = opts.inlineEnabled ?? false
     this.projectId = opts.projectId ?? 'local'
     this.db = opts.db
     if (this.db) this.restore(this.db)
+  }
+
+  /** 运行中一致性检查开关（前端控制）。关 = 纯观察建图，不调判官、零 LLM 成本。 */
+  setInlineCheck(enabled: boolean): void {
+    this.inlineEnabled = enabled
+  }
+  getConfig(): { inlineCheckEnabled: boolean } {
+    return { inlineCheckEnabled: this.inlineEnabled }
   }
 
   /** 从 Db 重放事件 + 经验 + 布局，重建内存图。 */
@@ -151,6 +163,8 @@ export class Store {
     const taskId = started?.taskId
 
     if (!adapter.supportsHitl) return { decision: { action: 'allow' }, verdict: { consistent: true, findings: [] } }
+    // 运行中检查开关：关 → 已建图（上面 ingest），直接放行，不调判官（纯观察、零 LLM 成本）。
+    if (!this.inlineEnabled) return { decision: { action: 'allow' }, verdict: { consistent: true, findings: [] } }
 
     if (taskId) this.broadcast(rs, rs.engine.applyControl({ type: 'inline_check_started', nodeId: taskId }, this.evId()))
 
