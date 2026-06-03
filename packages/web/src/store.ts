@@ -17,6 +17,14 @@ interface State {
   close?: () => void
   pollHandle?: ReturnType<typeof setInterval>
 
+  themeMode: 'dark' | 'light' | 'auto'
+  resolvedTheme: 'dark' | 'light'
+  inlineCheck: boolean
+
+  initTheme: () => void
+  setThemeMode: (m: 'dark' | 'light' | 'auto') => void
+  loadConfig: () => Promise<void>
+  toggleInlineCheck: () => Promise<void>
   loadRuns: () => Promise<void>
   startRunsPoll: () => () => void
   selectRun: (runId: string) => Promise<void>
@@ -30,6 +38,10 @@ interface State {
   injectDemo: () => Promise<void>
 }
 
+const mql = typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: light)') : null
+const resolveTheme = (m: 'dark' | 'light' | 'auto'): 'dark' | 'light' =>
+  m === 'auto' ? (mql?.matches ? 'light' : 'dark') : m
+
 export const useStore = create<State>((set, get) => ({
   runs: [],
   nodes: [],
@@ -38,6 +50,42 @@ export const useStore = create<State>((set, get) => ({
   controlLog: [],
   flashIds: new Set(),
   reviewing: false,
+  themeMode: 'dark',
+  resolvedTheme: 'dark',
+  inlineCheck: false,
+
+  initTheme() {
+    const saved = (localStorage.getItem('sg-theme') as 'dark' | 'light' | 'auto' | null) ?? 'dark'
+    get().setThemeMode(saved)
+    mql?.addEventListener('change', () => {
+      if (get().themeMode === 'auto') get().setThemeMode('auto')
+    })
+  },
+
+  setThemeMode(m) {
+    const resolved = resolveTheme(m)
+    document.documentElement.dataset.theme = resolved
+    localStorage.setItem('sg-theme', m)
+    set({ themeMode: m, resolvedTheme: resolved })
+  },
+
+  async loadConfig() {
+    try {
+      const c = await api.getConfig()
+      set({ inlineCheck: c.inlineCheckEnabled })
+    } catch {
+      /* server 可能未起，忽略 */
+    }
+  },
+
+  async toggleInlineCheck() {
+    try {
+      const c = await api.setConfig(!get().inlineCheck)
+      set({ inlineCheck: c.inlineCheckEnabled })
+    } catch (e) {
+      console.error('切换运行中检查失败', e)
+    }
+  },
 
   async loadRuns() {
     try {

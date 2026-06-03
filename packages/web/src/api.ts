@@ -43,6 +43,14 @@ export const verifyNode = (runId: string, nodeId: string) =>
     { method: 'POST' },
   )
 export const getReport = (runId: string) => j<unknown>(`/api/projects/${P}/report?runId=${encodeURIComponent(runId)}`)
+
+export const getConfig = () => j<{ inlineCheckEnabled: boolean }>(`/api/projects/${P}/config`)
+export const setConfig = (inlineCheckEnabled: boolean) =>
+  j<{ inlineCheckEnabled: boolean }>(`/api/projects/${P}/config`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ inlineCheckEnabled }),
+  })
 export const interruptRun = (runId: string) =>
   fetch(`/api/projects/${P}/runs/${encodeURIComponent(runId)}/interrupt`, { method: 'POST' })
 

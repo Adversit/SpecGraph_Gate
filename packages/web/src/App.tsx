@@ -7,9 +7,15 @@ export function App() {
   const runId = useStore((s) => s.runId)
   const runs = useStore((s) => s.runs)
   const startRunsPoll = useStore((s) => s.startRunsPoll)
+  const initTheme = useStore((s) => s.initTheme)
+  const loadConfig = useStore((s) => s.loadConfig)
   const current = runs.find((r) => r.runId === runId)
 
-  useEffect(() => startRunsPoll(), [startRunsPoll])
+  useEffect(() => {
+    initTheme()
+    void loadConfig()
+    return startRunsPoll()
+  }, [startRunsPoll, initTheme, loadConfig])
 
   return (
     <div className="app">
@@ -28,8 +34,10 @@ export function App() {
           </span>
         )}
         <span className="spacer" />
+        <InlineCheckToggle />
         <ReviewButton />
         <InterruptButton />
+        <ThemeToggle />
       </header>
 
       <aside className="side">
@@ -108,14 +116,44 @@ function CommandPanel() {
         </button>
       </div>
       <div className="cmd-hint">
-        接入真实命令：把 <code>bridge/settings-hooks.json</code> 合并进 <code>.claude/settings.json</code>，
-        重启会话后跑 <code>/goal</code>（可中断 · HITL）或 Workflow（只观察），执行轨迹会实时出现在左侧。
+        接入真实命令：启用 <code>specgraph-gate</code> 插件后,新开会话跑 <code>/goal</code>（可中断·HITL）或
+        Workflow（只观察），执行轨迹实时出现在左侧。「运行中检查」开关控制是否边跑边查（默认关 = 纯观察）。
       </div>
     </div>
   )
 }
 
 // ── 顶栏动作 ────────────────────────────────────────────────
+function ThemeToggle() {
+  const mode = useStore((s) => s.themeMode)
+  const setThemeMode = useStore((s) => s.setThemeMode)
+  const opts: Array<['dark' | 'light' | 'auto', string]> = [
+    ['light', '☀'],
+    ['dark', '☾'],
+    ['auto', 'A'],
+  ]
+  return (
+    <span className="seg" title="主题：亮 / 暗 / 跟随系统">
+      {opts.map(([m, icon]) => (
+        <button key={m} className={mode === m ? 'on' : ''} onClick={() => setThemeMode(m)}>
+          {icon}
+        </button>
+      ))}
+    </span>
+  )
+}
+
+function InlineCheckToggle() {
+  const on = useStore((s) => s.inlineCheck)
+  const toggle = useStore((s) => s.toggleInlineCheck)
+  return (
+    <span className={`toggle ${on ? 'on' : ''}`} onClick={() => void toggle()} title="开启后，执行中每次子任务派发都会被判官实时一致性检查（claude -p），不一致反馈主智能体">
+      <span className="sw" />
+      运行中检查
+    </span>
+  )
+}
+
 function ReviewButton() {
   const runId = useStore((s) => s.runId)
   const reviewing = useStore((s) => s.reviewing)
